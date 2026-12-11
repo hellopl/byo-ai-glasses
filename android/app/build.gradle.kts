@@ -16,7 +16,7 @@ android {
   compileSdk = 36
 
   defaultConfig {
-    applicationId = "pl.hellopl.claudeglasses"
+    applicationId = "pl.hellopl.byoaiglasses"
     minSdk = 31
     targetSdk = 36
     // The build number grows with every CI run; VERSION_OFFSET shifts it (a repository variable).

@@ -52,12 +52,12 @@ jobs:
           grep -nE "^e: |error:|FAILED|What went wrong" build.log | head -n 100
       - uses: actions/upload-artifact@v4
         with:
-          name: claude-glasses-apk
+          name: byo-ai-glasses-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/claude-glasses.apk"
-          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/claude-glasses.apk" --generate-notes --prerelease
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/byo-ai-glasses.apk"
+          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/byo-ai-glasses.apk" --generate-notes --prerelease

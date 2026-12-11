@@ -1,4 +1,4 @@
-// Claude Glasses: HTTP → a persistent `claude` process (stream-json, on a subscription) → answer.
+// BYO AI Glasses: HTTP → a persistent `claude` process (stream-json, on a subscription) → answer.
 // No dependencies, Node 20+. Settings: .env (see .env.example), access: by token (.token).
 import { SpeechStream } from './speech.mjs';
 import { DIR, PORT, HOST, MODEL, DEEP_MODEL, LANG, TZ, IDLE_RESET_MS, PHOTO_DIR, TOKEN, HA_BASE, HA_KEY, HA_ON, on, list, tokenFile } from './config.mjs';
@@ -385,10 +385,10 @@ const handler = async (req, res) => {
     }
   }
   if (req.method === 'GET' && url.pathname === '/apk') {
-    const apk = path.join(DIR, '..', 'build', 'claude-glasses.apk');
+    const apk = path.join(DIR, '..', 'build', 'byo-ai-glasses.apk');
     if (!existsSync(apk)) return json(res, 404, { error: 'apk not built yet' });
     res.writeHead(200, { 'content-type': 'application/vnd.android.package-archive',
-      'content-disposition': 'attachment; filename="claude-glasses.apk"' });
+      'content-disposition': 'attachment; filename="byo-ai-glasses.apk"' });
     return res.end(readFileSync(apk));
   }
   // Files from build/ (voice samples etc.): /files/<name>

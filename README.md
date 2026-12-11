@@ -1,10 +1,10 @@
-# Claude Glasses
+# BYO AI Glasses
 
-**Claude in Ray-Ban Meta glasses.** Press and hold the temple, ask out loud, hear the answer in the glasses. Interrupt it
-with a tap. Claude can see what you see (one photo, when you ask), speaks your language, remembers the conversation,
-searches the web and, if you want, controls Home Assistant.
+**Bring your own AI to your Ray-Ban Meta glasses**: Claude, on your own subscription and your own computer. Press and hold
+the temple, ask out loud, hear the answer in the glasses. Interrupt it with a tap. Claude can see what you see (one photo,
+when you ask), speaks your language, remembers the conversation, searches the web and, if you want, controls Home Assistant.
 
-*[По-русски](README.ru.md)*
+Based on [Tupo Vision](https://github.com/KeonyRus/tupo_vision) by KeonyRus · *[По-русски](README.ru.md)*
 
 > **This is an experiment.** Tested on one pair of Ray-Ban Meta Gen 1, a Pixel phone (Android) and a Linux server.
 > Not affiliated with Anthropic or Meta.
@@ -39,7 +39,7 @@ Diagrams, what can be swapped for what, and what happens when something fails:
 1. Check that you have everything: **[docs/INSTALL.md](docs/INSTALL.md)**. Start there; it also covers the phone.
 2. On the computer:
    ```bash
-   git clone https://github.com/hellopl/claude-glasses && cd claude-glasses
+   git clone https://github.com/hellopl/byo-ai-glasses && cd byo-ai-glasses
    ./install.sh --check        # what is missing
    ./install.sh                # install the server
    ```

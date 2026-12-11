@@ -66,7 +66,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <data android:scheme="claudeglasses" />
+                <data android:scheme="byoaiglasses" />
             </intent-filter>
         </activity>
 
@@ -74,7 +74,7 @@
         <service
             android:name=".MediaWatchService"
             android:exported="true"
-            android:label="Claude Glasses standby"
+            android:label="BYO AI Glasses standby"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />

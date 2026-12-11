@@ -185,4 +185,4 @@ Wearables Developer Terms.
 **ai-glasses fork note.** This directory is a modified copy of
 [KeonyRus/tupo_vision](https://github.com/KeonyRus/tupo_vision) (MIT, © 2026 KeonyRus).
 Added: “Claude (own server)” mode (`ClaudeServer.kt`) that sends recognised speech and the camera
-frame to `server/` of this repo; package renamed to `pl.hellopl.claudeglasses`.
+frame to `server/` of this repo; package renamed to `pl.hellopl.byoaiglasses`.

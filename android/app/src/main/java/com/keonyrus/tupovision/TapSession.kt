@@ -27,7 +27,7 @@ object TapSession {
   fun start(context: Context) {
     if (session != null) return
     session =
-        MediaSession(context, "ClaudeGlasses").apply {
+        MediaSession(context, "ByoAiGlasses").apply {
           setCallback(callback, Handler(Looper.getMainLooper()))
           isActive = true
         }

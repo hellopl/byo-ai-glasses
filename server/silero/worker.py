@@ -1,4 +1,4 @@
-"""Local Silero TTS for Claude Glasses.
+"""Local Silero TTS for BYO AI Glasses.
 
 Keeps the model in memory and listens on 127.0.0.1:8788.
 POST /tts {"text": "...", "speaker": "eugene"} -> audio/wav (24 kHz, mono, 16 bit).

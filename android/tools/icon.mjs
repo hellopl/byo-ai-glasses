@@ -1,4 +1,4 @@
-// Claude Glasses icon generator: one model → Android VectorDrawable (adaptive icon) + SVG preview.
+// BYO AI Glasses icon generator: one model → Android VectorDrawable (adaptive icon) + SVG preview.
 // Usage: node android/tools/icon.mjs [preview folder]
 // 108×108 grid (adaptive icon); the safe zone is a circle of r=33 around (54,54).
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -88,7 +88,7 @@ if (out) {
   mkdirSync(out, { recursive: true });
   writeFileSync(path.join(out, 'icon.svg'), svg(circle));
   writeFileSync(path.join(out, 'icon-preview.html'), `<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>Claude Glasses icon</title><body style="background:#202124;color:#eee;font:15px system-ui;padding:16px">
+<title>BYO AI Glasses icon</title><body style="background:#202124;color:#eee;font:15px system-ui;padding:16px">
 <p>Circle (Pixel) and rounded square, large and at home-screen size:</p>
 <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:end">
 <div style="width:220px">${svg(circle)}</div><div style="width:220px">${svg(squircle)}</div>

@@ -1,4 +1,4 @@
-# Installing Claude Glasses
+# Installing BYO AI Glasses
 
 *[По-русски](ru/INSTALL.md)*
 
@@ -64,8 +64,8 @@ On Windows all of this goes **inside WSL2**, including Tailscale.
 ## Step 2. Computer: the server
 
 ```bash
-git clone https://github.com/hellopl/claude-glasses
-cd claude-glasses
+git clone https://github.com/hellopl/byo-ai-glasses
+cd byo-ai-glasses
 ./install.sh --check        # changes nothing, shows what is missing
 ./install.sh                # install
 ```
@@ -81,9 +81,9 @@ languages the phone's own voice is used.
 ## Step 3. Phone: the app
 
 1. Install **Tailscale** from Google Play, sign in with **the same account** as on the computer, turn it on.
-2. Download `claude-glasses.apk` from this repository's **Releases** page and open it. Android will ask to allow
+2. Download `byo-ai-glasses.apk` from this repository's **Releases** page and open it. Android will ask to allow
    installs from the browser; allow it.
-3. Open **Claude Glasses** → **Grant permissions**: Bluetooth and microphone.
+3. Open **BYO AI Glasses** → **Grant permissions**: Bluetooth and microphone.
 4. The **Claude** card → the **Server** field → paste the connection string →
    **Check connection**. A notes app or a password manager is a handy way to get the string to the
    phone; a public chat is not.
@@ -98,10 +98,10 @@ languages the phone's own voice is used.
 ## Step 4. Launch with a long press
 
 1. In **Meta AI**: glasses settings → **Tap and hold** → **Music → Spotify**.
-2. In **Claude Glasses** → **Launch from the temple** → **Grant notification access**. The app does not read notifications: Android simply does not reveal that Spotify has started
-   otherwise. Is the switch greyed out? Settings → Apps → Claude Glasses → ⋮ → **Allow restricted settings**.
+2. In **BYO AI Glasses** → **Launch from the temple** → **Grant notification access**. The app does not read notifications: Android simply does not reveal that Spotify has started
+   otherwise. Is the switch greyed out? Settings → Apps → BYO AI Glasses → ⋮ → **Allow restricted settings**.
 3. With the glasses on, turn on **Long press starts a conversation**.
-4. Android settings → Apps → Claude Glasses → Battery → **Unrestricted**, so that the system does not close the app.
+4. Android settings → Apps → BYO AI Glasses → Battery → **Unrestricted**, so that the system does not close the app.
 
 ✅ **Done when** a long press with the phone locked gives a beep and Claude listens.
 
@@ -142,7 +142,7 @@ Start on the computer: `./install.sh --check`.
 | No photo | charge the glasses; **restart them**: after updating to v128 the camera may stop working, a [known Meta bug](https://wearables.developer.meta.com/docs/develop/dat/knownissues/) |
 | The phone's voice instead of the natural one | `./install.sh --voice`; the natural voice speaks Russian only |
 | Claude does not hear or speak your language | install that language for speech recognition and for the voice in Android settings (search for "text-to-speech" and "speech") |
-| The server does not start | Linux: `journalctl --user -u claude-glasses -n 50`; macOS: `server/server.log` |
+| The server does not start | Linux: `journalctl --user -u byo-ai-glasses -n 50`; macOS: `server/server.log` |
 
 Still stuck? [Open an issue](../../../issues/new/choose), in any language, or use **Report a problem** at the bottom of the app.
 

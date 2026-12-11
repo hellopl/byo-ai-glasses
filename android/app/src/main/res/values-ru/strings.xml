@@ -37,7 +37,7 @@
     <string name="launch_hint">В Meta AI: «Нажать и удерживать» (Tap and hold) → Музыка → Spotify. Нажал — Claude слушает, нажал ещё раз — остановился. Включается сам после обновления, когда откроешь приложение.</string>
     <string name="launch_watching">Слежу за: %1$s</string>
     <string name="grant_notifications">Дать доступ к уведомлениям</string>
-    <string name="notifications_hint">Нужен, чтобы видеть запуск Spotify; уведомления не читаются. Если переключатель серый: Настройки → Приложения → Claude Glasses → ⋮ → «Разрешить настройки с ограничениями».</string>
+    <string name="notifications_hint">Нужен, чтобы видеть запуск Spotify; уведомления не читаются. Если переключатель серый: Настройки → Приложения → BYO AI Glasses → ⋮ → «Разрешить настройки с ограничениями».</string>
     <string name="trigger_only">Spotify — только кнопка</string>
     <string name="trigger_only_hint">Музыку в нём не слушаю: любой запуск — это вызов Claude, даже с открытым телефоном.</string>
 
@@ -162,7 +162,7 @@
     <string name="err_gemini_drops">Связь с Gemini постоянно рвётся: %1$s</string>
 
     <string name="notification_channel">Разговор</string>
-    <string name="notification_title">Claude Glasses работает</string>
+    <string name="notification_title">BYO AI Glasses работает</string>
     <string name="notification_text">Идёт разговор или ожидание жеста</string>
 
     <string name="say_hello">Привет! Вот так я звучу. Как тебе такой голос?</string>

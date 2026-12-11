@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Claude Glasses: server installer (Linux, macOS, Windows through WSL2).
+# BYO AI Glasses: server installer (Linux, macOS, Windows through WSL2).
 # Safe to run any number of times: finished steps are not redone. Help: ./install.sh --help
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")" && pwd)
 SRV="$ROOT/server"
 ENV_FILE="$SRV/.env"
 TOKEN_FILE="$SRV/.token"
-NAME=claude-glasses
-LABEL=io.github.claude-glasses
+NAME=byo-ai-glasses
+LABEL=io.github.byo-ai-glasses
 OS=$(uname -s)
 
 if [ -t 1 ]; then G=$'\e[32m'; R=$'\e[31m'; Y=$'\e[33m'; B=$'\e[1m'; N=$'\e[0m'; else G=; R=; Y=; B=; N=; fi
@@ -18,7 +18,7 @@ step() { echo; echo "${B}$*${N}"; }
 die()  { echo; bad "$*"; exit 1; }
 
 usage() { cat <<'USAGE'
-Claude Glasses server installer.
+BYO AI Glasses server installer.
 
   ./install.sh               install or update the settings (access through Tailscale)
   ./install.sh --check       only check what is missing; changes nothing
@@ -151,7 +151,7 @@ XML
     mkdir -p "$(unit_dir)"
     cat > "$(unit_dir)/$NAME.service" <<UNIT
 [Unit]
-Description=Claude Glasses server
+Description=BYO AI Glasses server
 After=network-online.target
 
 [Service]

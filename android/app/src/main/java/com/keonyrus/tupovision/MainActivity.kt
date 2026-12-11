@@ -170,12 +170,12 @@ class MainActivity : ComponentActivity() {
 
   private fun copyLog() {
     val clipboard = getSystemService(ClipboardManager::class.java)
-    clipboard.setPrimaryClip(ClipData.newPlainText("Claude Glasses log", Engine.logText()))
+    clipboard.setPrimaryClip(ClipData.newPlainText("BYO AI Glasses log", Engine.logText()))
   }
 }
 
 // ---------------------------------------------------------------------------------------------
-// Claude Glasses UI. The main mode is Claude on the user's own server; Gemini Live and ChatGPT are
+// BYO AI Glasses UI. The main mode is Claude on the user's own server; Gemini Live and ChatGPT are
 // tucked away under "More" as backup engines.
 // ---------------------------------------------------------------------------------------------
 
@@ -281,7 +281,7 @@ private fun Header(state: UiState) {
     }
     Spacer(Modifier.width(14.dp))
     Column {
-      Text("Claude Glasses", style = MaterialTheme.typography.headlineSmall)
+      Text("BYO AI Glasses", style = MaterialTheme.typography.headlineSmall)
       val subtitle =
           when {
             state.running -> phaseText(state.phase)

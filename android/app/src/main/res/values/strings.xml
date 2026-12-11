@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Claude Glasses</string>
+    <string name="app_name">BYO AI Glasses</string>
     <string name="version">Version %1$s</string>
     <string name="got_it">Got it</string>
 
@@ -43,7 +43,7 @@
     <string name="launch_hint">In Meta AI: Tap and hold → Music → Spotify. Press and Claude listens, press again and it stops. After an update it turns back on by itself when you open the app.</string>
     <string name="launch_watching">Watching: %1$s</string>
     <string name="grant_notifications">Grant notification access</string>
-    <string name="notifications_hint">Needed to see Spotify start; notifications are not read. If the switch is greyed out: Settings → Apps → Claude Glasses → ⋮ → Allow restricted settings.</string>
+    <string name="notifications_hint">Needed to see Spotify start; notifications are not read. If the switch is greyed out: Settings → Apps → BYO AI Glasses → ⋮ → Allow restricted settings.</string>
     <string name="trigger_only">Spotify is only a button</string>
     <string name="trigger_only_hint">I do not listen to music in it: any start calls Claude, even with the phone in use.</string>
 
@@ -174,7 +174,7 @@
 
     <!-- Notification -->
     <string name="notification_channel">Conversation</string>
-    <string name="notification_title">Claude Glasses is running</string>
+    <string name="notification_title">BYO AI Glasses is running</string>
     <string name="notification_text">In a conversation, or waiting for a gesture</string>
 
     <!-- Spoken by the voice or sent to Claude, in the conversation language rather than the interface one. -->
