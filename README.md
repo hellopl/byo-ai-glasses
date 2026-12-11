@@ -56,7 +56,7 @@ in the app under Voice → Conversation language, and Claude answers in it.
 
 ## Questions and problems
 
-[Open an issue](../../issues/new/choose), in any language. The app has buttons for it too, at the bottom of the screen.
+[Open an issue](../../issues/new/choose), in any language: a problem, an idea, a question, or just "I tried it". The app has buttons for it too, at the bottom of the screen.
 Issues are public: leave out personal details and never post your connection string.
 
 ## What is inside

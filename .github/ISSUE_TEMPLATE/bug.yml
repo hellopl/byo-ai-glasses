@@ -1,5 +1,5 @@
-name: Something does not work
-description: Report a problem. Any language is fine.
+name: 🐞 Problem
+description: Something does not work. Any language is fine.
 labels: [bug]
 body:
   - type: markdown
@@ -8,7 +8,24 @@ body:
         Write in any language. Issues are **public**: leave out personal details, and never paste your connection
         string (`http://…#…`), it is a key to your server.
 
-        The [troubleshooting table](../blob/HEAD/docs/INSTALL.md#troubleshooting) covers the most common problems.
+        The [troubleshooting table](https://github.com/hellopl/byo-ai-glasses/blob/main/docs/INSTALL.md#troubleshooting) covers the most common problems.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where is the problem
+      multiple: true
+      options:
+        - Installing the server
+        - Connecting the phone to the server
+        - Linking the glasses, Meta account
+        - Starting with a press on the temple
+        - Claude does not hear me or mishears
+        - Sound, voice, interrupting
+        - Photos
+        - Home Assistant
+        - Something else
+    validations:
+      required: true
   - type: textarea
     id: what
     attributes:
@@ -25,6 +42,7 @@ body:
     id: phone
     attributes:
       label: Phone and Android version
+      placeholder: Pixel 9, Android 16
   - type: input
     id: glasses
     attributes:

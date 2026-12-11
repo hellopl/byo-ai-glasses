@@ -102,6 +102,8 @@ languages the phone's own voice is used.
    otherwise. Is the switch greyed out? Settings → Apps → BYO AI Glasses → ⋮ → **Allow restricted settings**.
 3. With the glasses on, turn on **Long press starts a conversation**.
 4. Android settings → Apps → BYO AI Glasses → Battery → **Unrestricted**, so that the system does not close the app.
+   On the same page turn off **Manage app if unused**: otherwise Android may take the permissions away if you rarely open
+   the app itself.
 
 ✅ **Done when** a long press with the phone locked gives a beep and Claude listens.
 

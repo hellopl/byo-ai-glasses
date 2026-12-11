@@ -1,0 +1,27 @@
+name: 💡 Idea
+description: Suggest a feature or an improvement. Any language is fine.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in any language. Issues are **public**: leave out personal details.
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do
+      description: A real situation helps most, e.g. "cooking with wet hands, I want to…".
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How it could work
+      description: What you would say or press, and what would happen. Optional.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Can you help
+      options:
+        - label: I can test it on my glasses
+        - label: I can help with the code

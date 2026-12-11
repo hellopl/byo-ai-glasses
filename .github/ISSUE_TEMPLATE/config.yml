@@ -1,1 +1,5 @@
-blank_issues_enabled: true
+blank_issues_enabled: false
+contact_links:
+  - name: 📖 Installation guide
+    url: https://github.com/hellopl/byo-ai-glasses/blob/main/docs/INSTALL.md
+    about: Requirements, step-by-step setup and a troubleshooting table.

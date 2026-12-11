@@ -1,0 +1,53 @@
+name: ✅ I tried it
+description: How did it go, and on what hardware? Takes a minute and helps the next person. Any language is fine.
+title: "Tested: "
+labels: [test report]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! So far this has been tested on one setup only, so every report counts, good or bad.
+        Issues are **public**: leave out personal details.
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - Everything works
+        - Works, with problems
+        - Got stuck during the installation
+    validations:
+      required: true
+  - type: input
+    id: glasses
+    attributes:
+      label: Glasses
+      placeholder: Ray-Ban Meta Gen 2
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+      placeholder: Pixel 9, Android 16
+    validations:
+      required: true
+  - type: dropdown
+    id: server
+    attributes:
+      label: Where the server runs
+      options:
+        - Linux
+        - macOS
+        - Windows (WSL2)
+        - Home Assistant add-on
+        - No server yet
+  - type: input
+    id: language
+    attributes:
+      label: Language you talk in
+  - type: textarea
+    id: notes
+    attributes:
+      label: What was unclear, what did you like
+      description: Which step of the guide took the longest? Optional.
