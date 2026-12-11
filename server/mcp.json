@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "homeassistant": {
+      "type": "http",
+      "url": "${GLASSES_HA_MCP_URL}",
+      "headers": { "Authorization": "Bearer ${GLASSES_HA_KEY}" }
+    }
+  }
+}

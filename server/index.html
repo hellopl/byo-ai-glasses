@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Claude Glasses test</title>
+<style>
+  body{font:16px system-ui,sans-serif;margin:0;padding:16px;background:#1b1b1f;color:#eee;max-width:640px}
+  h1{font-size:20px;margin:0 0 12px}
+  textarea,input,button{font:inherit;width:100%;box-sizing:border-box;border-radius:10px;border:1px solid #444;background:#2a2a30;color:#eee;padding:10px;margin:6px 0}
+  button{background:#d97757;border:0;color:#111;font-weight:600}
+  button.sec{background:#3a3a42;color:#eee}
+  .row{display:flex;gap:8px}.row button{flex:1}
+  #log div{padding:8px 0;border-bottom:1px solid #333;white-space:pre-wrap}
+  .q{color:#9ab}.ms{color:#777;font-size:13px}
+  label{font-size:14px;color:#aaa}
+</style></head><body>
+<h1 data-ru="Claude Glasses — тест сервера">Claude Glasses: server test</h1>
+<label data-ru="Токен (только если задан на сервере)">Token (only if the server has one)</label>
+<input id="tok" type="password" placeholder="server/.token">
+<textarea id="q" rows="3" placeholder="Question / Вопрос"></textarea>
+<label><input type="checkbox" id="speak" checked style="width:auto"> <span data-ru="зачитывать ответ (звук пойдёт в очки, если они подключены)">read the answer aloud (in the glasses, if connected)</span></label>
+<div class="row"><button id="go" data-ru="Спросить">Ask</button><button class="sec" id="reset" data-ru="Новый разговор">New conversation</button></div>
+<div id="log"></div>
+<script>
+// English by default, Russian when the browser is in Russian: L(english, russian), data-ru in the markup.
+const RU = /^ru/i.test(navigator.language || '');
+const L = (en, ru) => (RU ? ru : en);
+if (RU) {
+  document.documentElement.lang = 'ru';
+  for (const n of document.querySelectorAll('[data-ru]')) n.textContent = n.dataset.ru;
+}
+const $ = id => document.getElementById(id);
+$('tok').value = localStorage.tok || '';
+$('tok').onchange = () => localStorage.tok = $('tok').value.trim();
+function add(html){ const d=document.createElement('div'); d.innerHTML=html; $('log').prepend(d); }
+const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+async function call(p, body){
+  const r = await fetch(p,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+$('tok').value.trim()},body:JSON.stringify(body||{})});
+  const j = await r.json(); if(!r.ok) throw new Error(j.error||r.status); return j;
+}
+$('go').onclick = async () => {
+  const text = $('q').value.trim(); if(!text) return;
+  localStorage.tok = $('tok').value.trim();
+  $('go').disabled = true; const t0 = Date.now();
+  try {
+    const j = await call('/ask',{text, lang: navigator.language});
+    add(`<span class="q">${esc(text)}</span>\n${esc(j.answer)}\n<span class="ms">claude ${j.ms} ms, ${L('total', 'всего')} ${Date.now()-t0} ms</span>`);
+    $('q').value='';
+    if($('speak').checked && 'speechSynthesis' in window){ const u=new SpeechSynthesisUtterance(j.answer); u.lang=navigator.language; speechSynthesis.speak(u); }
+  } catch(e){ add(L('Error: ', 'Ошибка: ')+esc(e.message)); }
+  $('go').disabled = false;
+};
+$('reset').onclick = async () => { try{ await call('/reset'); add(L('— new conversation —', '— новый разговор —')); }catch(e){ add(L('Error: ', 'Ошибка: ')+esc(e.message)); } };
+</script></body></html>

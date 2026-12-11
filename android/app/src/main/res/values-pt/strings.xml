@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spoken phrases only; the interface is in English and Russian. -->
+<resources>
+    <string name="say_hello">Olá! É assim que eu falo. Gosta desta voz?</string>
+    <string name="say_wait">Um momento.</string>
+    <string name="say_no_glasses_mic">Os óculos não me dão o microfone. Volte a ligar o Bluetooth. Por enquanto ouço pelo telefone.</string>
+    <string name="say_no_glasses">Os óculos desligaram-se. Ouço pelo telefone.</string>
+    <string name="say_no_mic">Sem acesso ao microfone. Abra a aplicação no telefone.</string>
+    <string name="say_limit">O limite da assinatura foi atingido.</string>
+    <string name="say_failed">O pedido falhou.</string>
+</resources>

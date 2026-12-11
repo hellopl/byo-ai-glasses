@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spoken phrases only; the interface is in English and Russian. -->
+<resources>
+    <string name="say_hello">Привіт! Ось так я звучу. Як тобі такий голос?</string>
+    <string name="say_wait">Секунду.</string>
+    <string name="say_no_glasses_mic">Окуляри не віддають мікрофон. Перепідключи блютуз. Поки слухаю телефон.</string>
+    <string name="say_no_glasses">Окуляри відключилися. Слухаю телефон.</string>
+    <string name="say_no_mic">Немає доступу до мікрофона. Відкрий застосунок на телефоні.</string>
+    <string name="say_limit">Ліміт підписки вичерпано.</string>
+    <string name="say_failed">Помилка запиту.</string>
+</resources>

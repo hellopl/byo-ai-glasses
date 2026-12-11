@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Claude Glasses</string>
+    <string name="version">Version %1$s</string>
+    <string name="got_it">Got it</string>
+
+    <!-- Conversation phases -->
+    <string name="phase_idle">Not listening</string>
+    <string name="phase_connecting">Connecting to the glasses…</string>
+    <string name="phase_listening">Listening</string>
+    <string name="phase_thinking">Thinking…</string>
+    <string name="phase_speaking">Answering</string>
+    <string name="phase_paused">Paused</string>
+
+    <!-- Header -->
+    <string name="header_standby">Waiting for a long press on the temple</string>
+    <string name="header_linked">Glasses linked</string>
+    <string name="header_setup">Setup needed</string>
+    <string name="glasses_level">Glasses: %1$d%%</string>
+    <string name="glasses_level_charging">Glasses: %1$d%% · charging</string>
+
+    <!-- Conversation -->
+    <string name="talk">Talk</string>
+    <string name="stop">Stop</string>
+    <string name="finish_setup">Finish the setup below first.</string>
+    <string name="first_sound">First sound after %1$.1f s</string>
+    <string name="frame_description">Picture from the glasses camera</string>
+
+    <!-- Setup -->
+    <string name="setup">Setup</string>
+    <string name="setup_permissions">Permissions: Bluetooth and microphone</string>
+    <string name="grant_permissions">Grant permissions</string>
+    <string name="setup_meta">Meta AI app installed</string>
+    <string name="open_meta">Open Meta AI in Google Play</string>
+    <string name="setup_server">Claude server set (the Claude card below)</string>
+    <string name="setup_linked">Glasses linked (%1$s)</string>
+    <string name="link_glasses">Link glasses through Meta AI</string>
+    <string name="link_hint">Meta AI must be in developer mode: Settings → App Info, tap the version 5 times, turn on Developer Mode and install Device Access Toolkit. If Meta AI says “Error while opening link”, turn developer mode off and on again.</string>
+
+    <!-- Launch from the temple -->
+    <string name="launch">Launch from the temple</string>
+    <string name="launch_switch">Long press starts a conversation</string>
+    <string name="launch_hint">In Meta AI: Tap and hold → Music → Spotify. Press and Claude listens, press again and it stops. After an update it turns back on by itself when you open the app.</string>
+    <string name="launch_watching">Watching: %1$s</string>
+    <string name="grant_notifications">Grant notification access</string>
+    <string name="notifications_hint">Needed to see Spotify start; notifications are not read. If the switch is greyed out: Settings → Apps → Claude Glasses → ⋮ → Allow restricted settings.</string>
+    <string name="trigger_only">Spotify is only a button</string>
+    <string name="trigger_only_hint">I do not listen to music in it: any start calls Claude, even with the phone in use.</string>
+
+    <!-- Claude -->
+    <string name="server">Server</string>
+    <string name="server_token_saved">Token saved. A new connection string replaces it.</string>
+    <string name="server_paste">Paste the connection string from install.sh: http://address:8787#token</string>
+    <string name="check_connection">Check connection</string>
+    <string name="delete_token">Delete token</string>
+    <string name="server_checking">Checking…</string>
+    <string name="server_ok">✓ Server responds: %1$s</string>
+    <string name="server_failed">✗ Failed: %1$s. Is Tailscale turned on on the phone?</string>
+    <string name="server_wrong_token">✗ Wrong token. Paste the connection string again.</string>
+    <string name="server_model">model %1$s</string>
+    <string name="server_voice">natural voice</string>
+    <string name="server_home">smart home</string>
+    <string name="continue_phrase">Let me finish the phrase</string>
+    <string name="continue_phrase_hint">After your question the app listens 1.5 s more. If you go on, Claude drops the first half and answers the whole question.</string>
+    <string name="auto_stop">Let go of the glasses after 20 s of silence</string>
+    <string name="auto_stop_hint">Like Meta AI: you ask, the conversation closes, the battery and the microphone are free.</string>
+    <string name="photo_session">Glasses session for photos only</string>
+    <string name="photo_session_hint">Battery experiment: the link to the glasses camera opens with the first photo and stays until the end of the conversation; without photos there is none. The first photo takes 1–2 s longer. Compare the drain in Battery with this on and off.</string>
+    <string name="camera_hint">The camera turns on only when asked (“take a photo”, “what do I see”): one photo.</string>
+    <string name="new_conversation">New conversation</string>
+    <string name="battery">Battery</string>
+
+    <!-- Voice -->
+    <string name="voice">Voice</string>
+    <string name="speech_language">Conversation language</string>
+    <string name="speech_language_hint">You speak and Claude answers in this language.</string>
+    <string name="as_phone_language">As on the phone: %1$s</string>
+    <string name="glasses_mic">Glasses microphone</string>
+    <string name="glasses_mic_hint">Turn off if the glasses hear worse than the phone: answers will sound clearer.</string>
+    <string name="a2dp">Full-quality answers (A2DP)</string>
+    <string name="a2dp_hint">Experiment: the glasses microphone is released during the answer, so it sounds like music rather than a phone call. Then the microphone comes back.</string>
+    <string name="live_voice">Natural voice (server)</string>
+    <string name="live_voice_hint">The server voices the answers (Silero or Gemini): more natural, but starts 1–4 s later. On an error or without a connection the phone speaks at once. Silero speaks Russian only.</string>
+    <string name="live_voice_picker">Natural voice</string>
+    <string name="tts_engine">Speech engine</string>
+    <string name="as_on_phone">As on the phone</string>
+    <string name="tts_voice">Answer voice</string>
+    <string name="tts_voice_backup">Phone voice (backup)</string>
+    <string name="by_default">Default</string>
+    <string name="preview_live">Natural</string>
+    <string name="preview_phone">Phone</string>
+    <string name="preview">Listen</string>
+    <string name="voices_hint">Google’s “online” voices usually sound more natural. Through the glasses microphone the sound is like a phone call, more muffled.</string>
+    <string name="wake_word">Wake word (optional)</string>
+    <string name="wake_word_hint">Empty: answer everything. If set, other phrases are ignored.</string>
+    <string name="tts_voice_item">%1$s: %2$s, %3$s</string>
+    <string name="tts_online">online</string>
+    <string name="tts_offline">on the phone</string>
+    <string name="quality_very_high">very high quality</string>
+    <string name="quality_high">high quality</string>
+    <string name="quality_normal">normal quality</string>
+    <string name="voice_eugene">Eugene (Silero): local, no limit, Russian</string>
+    <string name="voice_aidar">Aidar (Silero): local, no limit, Russian</string>
+    <string name="voice_charon">Charon (Gemini): calm, 10 phrases a day</string>
+    <string name="voice_puck">Puck (Gemini): upbeat</string>
+    <string name="voice_achird">Achird (Gemini): friendly</string>
+    <string name="voice_orus">Orus (Gemini): firm</string>
+    <string name="voice_iapetus">Iapetus (Gemini): clear</string>
+    <string name="voice_algieba">Algieba (Gemini): soft</string>
+    <string name="voice_fenrir">Fenrir (Gemini): emotional</string>
+    <string name="route_release">%1$s in %2$d ms</string>
+    <string name="route_mic_back">%1$s · microphone in %2$d ms</string>
+    <string name="route_mic_lost">%1$s · microphone in %2$d ms (not back)</string>
+
+    <!-- Help -->
+    <string name="help">Questions and problems</string>
+    <string name="help_hint">Write in any language. Opens a public GitHub issue (you need an account), so leave out personal details and the connection string.</string>
+    <string name="help_question">Ask a question</string>
+    <string name="help_problem">Report a problem</string>
+
+    <!-- More -->
+    <string name="more">More</string>
+    <string name="app_language">App language</string>
+    <string name="ai_engine">AI engine</string>
+    <string name="engine_claude">Claude: your own server (main)</string>
+    <string name="engine_gemini">Gemini Live: live voice, video all the time, Gemini key</string>
+    <string name="engine_chatgpt">ChatGPT: on a ChatGPT plan</string>
+    <string name="engine_claude_hint">The server is set up in the Claude card.</string>
+    <string name="gemini_key_saved">Gemini key saved on the phone</string>
+    <string name="delete_key">Delete key</string>
+    <string name="gemini_key">Key from aistudio.google.com</string>
+    <string name="save_key">Save key</string>
+    <string name="barge_in">Interrupt by voice</string>
+    <string name="barge_in_hint">Turn off if the model interrupts itself.</string>
+    <string name="chatgpt_connected">ChatGPT plan connected</string>
+    <string name="model">Model: %1$s</string>
+    <string name="sign_out">Sign out</string>
+    <string name="sign_in">Sign in to ChatGPT</string>
+    <string name="photo_mode">Photo instead of a video frame</string>
+    <string name="photo_mode_hint">Sharper for small text, but slower.</string>
+    <string name="glasses_and_spotify">Glasses and Spotify</string>
+    <string name="link_state">Link: %1$s</string>
+    <string name="glasses_online">Glasses online (devices: %1$d)</string>
+    <string name="unlink">Unlink glasses</string>
+    <string name="trigger_app">Trigger app (package)</string>
+    <string name="trigger_app_hint">Spotify is com.spotify.music. Can be changed while launch from the temple is off.</string>
+    <string name="session_line">Session: %1$s · camera: %2$s · frame: %3$s</string>
+    <string name="log">Log</string>
+    <string name="copy">Copy</string>
+
+    <!-- Errors -->
+    <string name="err_permissions">Grant the Bluetooth and microphone permissions first</string>
+    <string name="err_signin_offline">ChatGPT sign-in: the browser signed in, but the app itself could not reach auth.openai.com. Details are in the log below.</string>
+    <string name="err_signin">ChatGPT sign-in: %1$s</string>
+    <string name="err_gemini_key">Save a Gemini API key first</string>
+    <string name="err_chatgpt">Sign in to ChatGPT first</string>
+    <string name="err_put_on">Put the glasses on first: launch from the temple follows the Bluetooth audio device in use now</string>
+    <string name="err_notifications">Launch from the temple needs notification access. Grant it with the button under the switch.</string>
+    <string name="err_standby">Could not start waiting for the gesture: %1$s</string>
+    <string name="err_camera_gesture">No standing camera access. Start once from the app and pick Always allow in Meta AI.</string>
+    <string name="err_camera_denied">Meta AI did not grant access to the glasses camera</string>
+    <string name="err_glasses">Glasses: %1$s</string>
+    <string name="err_session">Could not open a session with the glasses: %1$s</string>
+    <string name="err_camera">Glasses camera unavailable: %1$s</string>
+    <string name="err_recognition">This phone has no speech recognition service</string>
+    <string name="err_mic">No access to the microphone</string>
+    <string name="err_limit">ChatGPT plan limit reached. See chatgpt.com/settings/usage</string>
+    <string name="err_claude">Claude server request failed: %1$s</string>
+    <string name="err_chatgpt_request">ChatGPT request failed: %1$s</string>
+    <string name="err_gemini_rejected">Gemini rejected the API key: %1$s</string>
+    <string name="err_gemini_quota">Gemini quota reached: %1$s</string>
+    <string name="err_gemini_refused">Gemini refused the connection: %1$s</string>
+    <string name="err_gemini_drops">The connection to Gemini keeps dropping: %1$s</string>
+
+    <!-- Notification -->
+    <string name="notification_channel">Conversation</string>
+    <string name="notification_title">Claude Glasses is running</string>
+    <string name="notification_text">In a conversation, or waiting for a gesture</string>
+
+    <!-- Spoken by the voice or sent to Claude, in the conversation language rather than the interface one. -->
+    <string name="say_hello">Hi! This is how I sound. Does it work for you?</string>
+    <string name="say_wait">One moment.</string>
+    <string name="say_no_glasses_mic">The glasses are not giving me the microphone. Reconnect Bluetooth. Listening through the phone for now.</string>
+    <string name="say_no_glasses">The glasses disconnected. Listening through the phone.</string>
+    <string name="say_no_mic">No access to the microphone. Open the app on the phone.</string>
+    <string name="say_limit">The plan limit is reached.</string>
+    <string name="say_failed">The request failed.</string>
+    <string name="ask_frame">(a picture from the camera for my last question)</string>
+    <string name="ask_no_frame">(the camera did not turn on: %1$s; briefly say why and answer without a picture)</string>
+    <string name="why_battery">%1$s, glasses battery %2$d%%</string>
+    <string name="why_link">the glasses disconnected from the phone</string>
+    <string name="why_silent">the camera did not respond</string>
+    <string name="why_session">the session with the glasses did not open (%1$s)</string>
+    <string name="why_photo">photo error: %1$s</string>
+    <string name="why_unknown">reason unknown</string>
+</resources>

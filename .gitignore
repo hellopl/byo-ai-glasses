@@ -1,0 +1,16 @@
+server/.token
+server/*.log
+server/workdir/
+.claude/settings.local.json
+.rc-name
+build/
+server/silero/.venv/
+server/silero/.python/
+server/silero/model/
+server/silero/uv
+server/.ha-token
+__pycache__/
+server/.env
+server/.env.*
+!server/.env.example
+server/local/

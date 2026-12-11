@@ -1,0 +1,25 @@
+name: Question or idea
+description: Ask how something works, or suggest an improvement. Any language is fine.
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in any language. Issues are **public**: leave out personal details, and never paste your connection
+        string (`http://…#…`), it is a key to your server.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question or idea
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: App version
+      description: At the bottom of the app's screen. Optional.
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+      description: Optional.

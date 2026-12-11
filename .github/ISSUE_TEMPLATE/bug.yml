@@ -1,0 +1,57 @@
+name: Something does not work
+description: Report a problem. Any language is fine.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in any language. Issues are **public**: leave out personal details, and never paste your connection
+        string (`http://…#…`), it is a key to your server.
+
+        The [troubleshooting table](../blob/HEAD/docs/INSTALL.md#troubleshooting) covers the most common problems.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What you did, what you expected and what you got instead.
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: App version
+      description: At the bottom of the app's screen.
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+  - type: input
+    id: glasses
+    attributes:
+      label: Glasses
+      placeholder: Ray-Ban Meta Gen 1, firmware V128
+  - type: dropdown
+    id: server
+    attributes:
+      label: Where the server runs
+      options:
+        - Linux
+        - macOS
+        - Windows (WSL2)
+        - Home Assistant add-on
+        - No server yet
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: |
+        In the app: More → Log → Copy. If the problem is on the computer, the output of `./install.sh --check`.
+        The log can contain what you said and your server's address: read it and remove anything private.
+      render: text
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Private data
+      options:
+        - label: I removed the connection string and personal details.
+          required: true

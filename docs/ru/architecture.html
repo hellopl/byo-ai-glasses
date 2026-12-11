@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Claude Glasses — архитектура</title>
+<style>
+:root{--bg:#faf8f5;--card:#fff;--ink:#26221f;--mute:#6b645e;--line:#ddd5cc;--acc:#c65f3f;--ok:#2c7a4b;--un:#9a6a00;--todo:#75689c;--bad:#b3362b}
+@media(prefers-color-scheme:dark){:root{--bg:#1b1918;--card:#262322;--ink:#f1ece7;--mute:#aaa29b;--line:#423c38;--acc:#e08a6b;--ok:#67c08a;--un:#dfae4b;--todo:#b3a6dd;--bad:#f0837a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+main{max-width:560px;margin:auto;padding:20px 16px 48px}
+h1{font-size:24px;margin:0 0 4px}
+h2{font-size:19px;margin:36px 0 8px}
+p{margin:0 0 12px;color:var(--mute)}
+.leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;flex:none}
+.ok{background:var(--ok)}
+.un{border:2px solid var(--un)}
+.todo{border:2px dashed var(--todo)}
+.bad{background:var(--bad);border-radius:2px}
+.n{background:var(--card);border:2px solid var(--acc);border-radius:14px;padding:12px 14px}
+.o{border:2px dashed var(--line);margin-top:10px}
+.w{border-color:var(--bad)}
+.t{display:flex;gap:12px;align-items:center}
+.e{font-size:26px}
+.k{display:block;font-size:13px;color:var(--mute)}
+.c{font-weight:650;font-size:17px}
+.o .c{font-size:16px}
+ul{list-style:none;margin:10px 0 0;padding:10px 0 0;border-top:1px solid var(--line)}
+li{display:flex;align-items:baseline;padding:3px 0;font-size:15px}
+small{color:var(--mute);font-size:14px}
+.a{display:flex;align-items:center;gap:8px;margin-left:24px;min-height:38px;color:var(--mute);font-size:14px}
+.a::before{content:"↕";font-size:24px;color:var(--acc)}
+.f{padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.f div{display:flex;align-items:baseline;color:var(--mute);margin-top:2px}
+</style>
+</head>
+<body><main>
+<h1>Claude Glasses</h1>
+<p>Как устроено и что на что можно заменить</p>
+<div class="leg"><span><i class="dot ok"></i>проверено</span><span><i class="dot un"></i>готово, не проверено</span><span><i class="dot todo"></i>надо писать</span></div>
+
+<h2>Основная цепочка</h2>
+<p>Крупно — как сейчас. Под чертой — чем можно заменить.</p>
+
+<div class="n"><div class="t"><span class="e">👓</span><div><span class="k">Очки</span><span class="c">микрофон, звук, камера</span></div></div>
+<ul><li><i class="dot ok"></i><span>микрофон и динамик телефона <small>— включаются сами</small></span></li></ul></div>
+<div class="a">Bluetooth</div>
+
+<div class="n"><div class="t"><span class="e">👆</span><div><span class="k">Запуск</span><span class="c">долгое нажатие на дужку</span></div></div>
+<ul><li><i class="dot ok"></i><span>кнопка в приложении</span></li><li><i class="dot un"></i><span>Siri на iPhone</span></li></ul></div>
+<div class="a"></div>
+
+<div class="n"><div class="t"><span class="e">📱</span><div><span class="k">Телефон</span><span class="c">приложение Android</span></div></div>
+<ul><li><i class="dot un"></i><span>iPhone + Siri <small>— без камеры и дужки</small></span></li><li><i class="dot todo"></i><span>приложение iOS <small>— с нуля</small></span></li></ul></div>
+<div class="a">вопрос и фото туда, ответ обратно</div>
+
+<div class="n"><div class="t"><span class="e">🔒</span><div><span class="k">Связь</span><span class="c">Tailscale</span></div></div>
+<ul><li><i class="dot un"></i><span>домашний Wi‑Fi <small>— только дома, без шифрования</small></span></li></ul></div>
+<div class="a"></div>
+
+<div class="n"><div class="t"><span class="e">🖥️</span><div><span class="k">Сервер</span><span class="c">аддон Home Assistant</span></div></div>
+<ul><li><i class="dot un"></i><span>Linux или облако</span></li><li><i class="dot un"></i><span>macOS, Windows + WSL2</span></li></ul></div>
+<div class="a">твоя подписка</div>
+
+<div class="n"><div class="t"><span class="e">🧠</span><div><span class="k">Мозг</span><span class="c">Claude: Sonnet, Opus</span></div></div>
+<ul><li><i class="dot un"></i><span>Gemini или ChatGPT <small>— прямо из приложения, без сервера</small></span></li></ul></div>
+
+<h2>Можно убрать</h2>
+<p>Без этого продолжит работать.</p>
+<div class="n o"><div class="t"><span class="e">📷</span><div><span class="c">Фото</span><span class="k">не вышло — ответит без него</span></div></div></div>
+<div class="n o"><div class="t"><span class="e">🔊</span><div><span class="c">Живой голос Silero</span><span class="k">нет — говорит телефон</span></div></div></div>
+<div class="n o"><div class="t"><span class="e">🏠</span><div><span class="c">Умный дом</span><span class="k">нет — просто собеседник</span></div></div></div>
+
+<h2>Если что-то отвалилось</h2>
+<div class="f">Очки отключились<div><i class="dot ok"></i>слушает и говорит телефон</div></div>
+<div class="f">Фото не вышло<div><i class="dot ok"></i>ответ без фото и причина</div></div>
+<div class="f">Живой голос не успел<div><i class="dot un"></i>голос телефона</div></div>
+<div class="f">Нет умного дома<div><i class="dot ok"></i>всё остальное работает</div></div>
+<div class="f">Нет связи, сервера или Claude<div><i class="dot bad"></i>ответа не будет</div></div>
+<div class="f">Пропал режим разработчика Meta<div><i class="dot bad"></i>разговор не запустится</div></div>
+
+<h2>Что нельзя сломать</h2>
+<div class="n"><span class="c">Договор приложения с сервером</span><p style="margin:6px 0 0">Вопрос и фото туда, ответ обратно. Пока он цел, приложение и сервер можно переписывать независимо.</p></div>
+
+<h2>Слабое место</h2>
+<div class="n w"><span class="c">Зависимость от Meta</span><p style="margin:6px 0 0">Сейчас даже голос не запустится без режима разработчика. Режим «только голос» это исправит, но его надо дописать.</p></div>
+</main></body></html>

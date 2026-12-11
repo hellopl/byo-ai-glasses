@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-ru="Батарея очков">Glasses battery</title>
+<style>
+  .viz-root {
+    color-scheme: light;
+    --page: #f9f9f9; --surface-1: #ffffff; --text-primary: #191919; --text-secondary: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+    --series-1: #257de0; --band-talk: rgba(244,114,48,0.22); --band-charge: rgba(0,184,148,0.22);
+    --key-talk: #f47230; --key-charge: #00b894;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --page: #0b0b0b; --surface-1: #191919; --text-primary: #efefef; --text-secondary: #9c9c9c;
+      --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+      --series-1: #338ced; --band-talk: rgba(231,102,36,0.28); --band-charge: rgba(0,168,136,0.28);
+      --key-talk: #e76624; --key-charge: #00a888;
+    }
+  }
+  body { margin: 0; font: 15px/1.4 system-ui, sans-serif; }
+  .viz-root { background: var(--page); color: var(--text-primary); min-height: 100vh; padding: 16px; box-sizing: border-box; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--text-secondary); font-size: 13px; margin-bottom: 14px; }
+  .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
+  .tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+  .tile .v { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tile .k { color: var(--text-secondary); font-size: 13px; }
+  .tile .n { color: var(--text-secondary); font-size: 12px; margin-top: 2px; }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 14px; }
+  .filters { display: flex; gap: 6px; margin-bottom: 10px; }
+  .filters button { background: none; border: 1px solid var(--border); color: var(--text-secondary); border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 13px; }
+  .filters button[aria-pressed="true"] { color: var(--text-primary); border-color: var(--text-secondary); font-weight: 600; }
+  .legend { display: flex; gap: 14px; color: var(--text-secondary); font-size: 12px; margin-top: 6px; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 5px; }
+  .legend i.line { height: 2px; border-radius: 1px; vertical-align: 3px; }
+  #chart { position: relative; }
+  svg { display: block; width: 100%; height: 220px; touch-action: none; }
+  .tip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border);
+         border-radius: 8px; padding: 6px 8px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.25); display: none; white-space: nowrap; }
+  .tip b { font-size: 15px; }
+  .tip .s { color: var(--text-secondary); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th { text-align: left; color: var(--text-secondary); font-weight: 500; padding: 4px 6px 6px 0; }
+  td { padding: 5px 6px 5px 0; border-top: 1px solid var(--grid); }
+  h2 { font-size: 15px; margin: 0 0 8px; }
+  .empty { color: var(--text-secondary); font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <h1 data-ru="Батарея очков">Glasses battery</h1>
+  <div class="sub" id="sub" data-ru="Загружаю…">Loading…</div>
+  <div class="tiles" id="tiles"></div>
+  <div class="card">
+    <div class="filters" id="filters"></div>
+    <div id="chart"><svg id="svg" role="img" aria-label="Glasses battery over time"></svg><div class="tip" id="tip"></div></div>
+    <div class="legend">
+      <span><i class="line" style="background:var(--series-1)"></i><span data-ru="Заряд, %">Battery, %</span></span>
+      <span><i style="background:var(--key-talk)"></i><span data-ru="Разговор с Claude">Talking to Claude</span></span>
+      <span><i style="background:var(--key-charge)"></i><span data-ru="Зарядка">Charging</span></span>
+    </div>
+  </div>
+  <div class="card">
+    <h2 data-ru="Разговоры">Conversations</h2>
+    <div id="talks"></div>
+  </div>
+</div>
+<script>
+// English by default, Russian when the browser is in Russian: L(english, russian), data-ru in the markup.
+const RU = /^ru/i.test(navigator.language || '');
+const L = (en, ru) => (RU ? ru : en);
+if (RU) {
+  document.documentElement.lang = 'ru';
+  for (const n of document.querySelectorAll('[data-ru]')) n.textContent = n.dataset.ru;
+}
+const $ = (id) => document.getElementById(id);
+const H = 3600e3;
+const fmtTime = (t) => new Date(t).toLocaleString(RU ? 'ru-RU' : undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const fmtHM = (t) => new Date(t).toLocaleTimeString(RU ? 'ru-RU' : undefined, { hour: '2-digit', minute: '2-digit' });
+const el = (tag, attrs = {}, text) => {
+  const n = document.createElementNS(tag === 'div' || tag === 'td' || tag === 'th' || tag === 'tr' || tag === 'table' ? 'http://www.w3.org/1999/xhtml' : 'http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (text != null) n.textContent = text;
+  return n;
+};
+
+let events = [], range = 24 * H;
+
+// Intervals between neighbouring battery readings, marked with what the glasses were doing.
+function analyse(ev) {
+  // 0% with unknown charging is an SDK placeholder before the first data, not a reading.
+  const states = ev.filter((e) => e.type === 'state' && Number.isInteger(e.battery) && !(e.battery === 0 && e.charging === 'UNKNOWN'));
+  const talks = [];
+  let open = null;
+  for (const e of ev) {
+    if (e.type === 'talk_start') open = { start: e.t, battery: e.battery, onDemand: e.sessionOnDemand === true };
+    if (e.type === 'talk_end') {
+      talks.push({ start: open?.start ?? e.t - (e.seconds || 0) * 1000, end: e.t, seconds: e.seconds,
+        questions: e.questions, photos: e.photos, from: e.batteryAtStart, to: e.battery,
+        // Glasses session for photos only (experiment) or for the whole conversation (always so before).
+        onDemand: open ? open.onDemand : e.sessionOnDemand === true });
+      open = null;
+    }
+  }
+  if (open) talks.push({ start: open.start, end: null, from: open.battery, onDemand: open.onDemand });
+  const charging = [];
+  let cs = null;
+  for (const e of ev.filter((x) => x.type === 'state')) {
+    if (e.charging === 'CHARGING' && cs == null) cs = e.t;
+    if (e.charging !== 'CHARGING' && cs != null) { charging.push({ start: cs, end: e.t }); cs = null; }
+  }
+  if (cs != null) charging.push({ start: cs, end: null });
+  const sums = { talk: [0, 0], talkOd: [0, 0], talkFull: [0, 0], worn: [0, 0], off: [0, 0], charge: [0, 0] }; // [Δ%, ms]
+  for (let i = 1; i < states.length; i++) {
+    const a = states[i - 1], b = states[i], dt = b.t - a.t;
+    // Skip plugged/unplugged transitions: we do not know when inside the interval they happened.
+    if (dt <= 0 || dt > 12 * H || (a.charging === 'CHARGING') !== (b.charging === 'CHARGING')) continue;
+    const mid = a.t + dt / 2;
+    const talk = a.charging === 'CHARGING' ? null : talks.find((r) => mid >= r.start && mid < (r.end ?? Infinity));
+    const kind = a.charging === 'CHARGING' ? 'charge' : talk ? 'talk' : a.don === 'DONNED' ? 'worn' : 'off';
+    const d = kind === 'charge' ? b.battery - a.battery : a.battery - b.battery;
+    for (const k of talk ? [kind, talk.onDemand ? 'talkOd' : 'talkFull'] : [kind]) { sums[k][0] += d; sums[k][1] += dt; }
+  }
+  return { states, talks, charging, sums };
+}
+
+function rate([pct, ms], minHours = 0.25) {
+  if (ms < minHours * H) return null;
+  return pct / (ms / H);
+}
+
+function tiles(a) {
+  const box = $('tiles'); box.replaceChildren();
+  const last = a.states.at(-1);
+  const tile = (k, v, n) => {
+    const d = el('div', { class: 'tile' });
+    d.append(el('div', { class: 'k' }, k), el('div', { class: 'v' }, v), el('div', { class: 'n' }, n));
+    box.append(d);
+  };
+  tile(L('Now', 'Сейчас'), last ? `${last.battery}%` : '—', last ? `${last.charging === 'CHARGING' ? L('charging · ', 'заряжаются · ') : ''}${fmtTime(last.t)}` : L('no data', 'нет данных'));
+  const perHour = L('%/h', '%/ч'), drain = L('drain', 'расход');
+  const show = (k, key, unit, note) => {
+    const r = rate(a.sums[key]);
+    const hrs = a.sums[key][1] / H;
+    tile(k, r == null ? '—' : `${r.toFixed(r < 10 ? 1 : 0)} ${unit}`, r == null ? `${L('not enough data', 'мало данных')} (${(hrs * 60).toFixed(0)} ${L('min', 'мин')})` : `${note}, ${L('over', 'за')} ${hrs.toFixed(1)} ${L('h', 'ч')}`);
+  };
+  if (a.talks.some((t) => t.onDemand)) {
+    show(L('Talking: session for photos only', 'Разговор: сессия только для фото'), 'talkOd', perHour, drain);
+    show(L('Talking: session all the time', 'Разговор: сессия всё время'), 'talkFull', perHour, drain);
+  } else {
+    show(L('Talking to Claude', 'В разговоре с Claude'), 'talk', perHour, drain);
+  }
+  show(L('Worn, not talking', 'На голове, без разговора'), 'worn', perHour, drain);
+  show(L('Charging', 'Зарядка'), 'charge', perHour, L('rate', 'скорость'));
+}
+
+function chart(a) {
+  const svg = $('svg'); svg.replaceChildren();
+  const W = svg.clientWidth || 360, Hh = 220, L = 34, R = 8, T = 8, B = 24;
+  svg.setAttribute('viewBox', `0 0 ${W} ${Hh}`);
+  const now = Date.now(), t0 = now - range;
+  const pts = a.states.filter((s) => s.t >= t0);
+  const before = a.states.filter((s) => s.t < t0).at(-1);
+  if (before) pts.unshift({ ...before, t: t0 });
+  const x = (t) => L + (t - t0) / (now - t0) * (W - L - R);
+  const y = (v) => T + (100 - v) / 100 * (Hh - T - B);
+  const css = (v) => `var(${v})`;
+  for (const v of [0, 25, 50, 75, 100]) {
+    svg.append(el('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: css(v === 0 ? '--axis' : '--grid'), 'stroke-width': 1 }));
+    svg.append(el('text', { x: L - 6, y: y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: css('--text-secondary') }, `${v}`));
+  }
+  const step = range <= 24 * H ? 6 * H : range <= 72 * H ? 12 * H : 24 * H;
+  const first = Math.ceil(t0 / step) * step;
+  for (let t = first; t <= now; t += step) {
+    const label = range <= 24 * H ? fmtHM(t) : new Date(t).toLocaleDateString(RU ? 'ru-RU' : undefined, { day: 'numeric', month: 'short' });
+    svg.append(el('text', { x: x(t), y: Hh - 6, 'text-anchor': 'middle', 'font-size': 11, fill: css('--text-secondary') }, label));
+  }
+  const band = (list, color) => list.forEach((r) => {
+    const s = Math.max(r.start, t0), e = Math.min(r.end ?? now, now);
+    if (e > s) svg.append(el('rect', { x: x(s), y: T, width: Math.max(2, x(e) - x(s)), height: Hh - T - B, fill: css(color) }));
+  });
+  band(a.charging, '--band-charge');
+  band(a.talks, '--band-talk');
+  if (pts.length) {
+    // Steps: the charge holds until the next reading.
+    let d = `M${x(pts[0].t)},${y(pts[0].battery)}`;
+    for (let i = 1; i < pts.length; i++) d += `H${x(pts[i].t)}V${y(pts[i].battery)}`;
+    d += `H${x(now)}`;
+    svg.append(el('path', { d, fill: 'none', stroke: css('--series-1'), 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+  } else {
+    svg.append(el('text', { x: W / 2, y: Hh / 2, 'text-anchor': 'middle', 'font-size': 13, fill: css('--text-secondary') }, L('No data for this period', 'Нет данных за этот период')));
+  }
+  const cross = el('line', { y1: T, y2: Hh - B, stroke: css('--text-secondary'), 'stroke-width': 1, visibility: 'hidden' });
+  svg.append(cross);
+  const tip = $('tip');
+  const move = (ev) => {
+    const r = svg.getBoundingClientRect();
+    const px = (ev.clientX - r.left) * (W / r.width);
+    if (px < L || px > W - R || !pts.length) return hide();
+    const t = t0 + (px - L) / (W - L - R) * (now - t0);
+    const p = pts.filter((s) => s.t <= t).at(-1);
+    if (!p) return hide();
+    cross.setAttribute('x1', px); cross.setAttribute('x2', px); cross.setAttribute('visibility', 'visible');
+    const what = a.charging.some((c) => t >= c.start && t < (c.end ?? Infinity)) ? L('charging', 'зарядка')
+      : a.talks.some((c) => t >= c.start && t < (c.end ?? Infinity)) ? L('talking', 'разговор')
+      : p.don === 'DONNED' ? L('worn', 'на голове') : p.don === 'DOFFED' ? L('taken off', 'сняты') : '';
+    tip.replaceChildren(el('div', {}, null), el('div', { class: 's' }, `${fmtTime(t)}${what ? ' · ' + what : ''}`));
+    tip.firstChild.append(Object.assign(document.createElement('b'), { textContent: `${p.battery}%` }));
+    tip.style.display = 'block';
+    const left = (ev.clientX - r.left) + 12;
+    tip.style.left = `${Math.min(left, r.width - tip.offsetWidth - 4)}px`;
+    tip.style.top = '8px';
+  };
+  const hide = () => { tip.style.display = 'none'; cross.setAttribute('visibility', 'hidden'); };
+  svg.onpointermove = move; svg.onpointerdown = move; svg.onpointerleave = hide;
+}
+
+function talksTable(a) {
+  const box = $('talks'); box.replaceChildren();
+  const rows = a.talks.filter((t) => t.end).slice(-30).reverse();
+  if (!rows.length) { box.append(el('div', { class: 'empty' }, L('No conversations with battery data yet.', 'Пока ни одного разговора с данными о заряде.'))); return; }
+  const table = el('table'); const head = el('tr');
+  for (const h of [L('Start', 'Начало'), L('Time', 'Длит.'), L('Qs', 'Вопр.'), L('Photos', 'Фото'), L('Session', 'Сессия'), L('Battery', 'Заряд'), 'Δ']) head.append(el('th', {}, h));
+  table.append(head);
+  for (const t of rows) {
+    const tr = el('tr');
+    const sec = t.seconds ?? Math.round((t.end - t.start) / 1000);
+    const dur = sec >= 60 ? `${Math.floor(sec / 60)} ${L('min', 'мин')} ${sec % 60} ${L('s', 'с')}` : `${sec} ${L('s', 'с')}`;
+    const ok = Number.isInteger(t.from) && Number.isInteger(t.to);
+    for (const v of [fmtTime(t.start), dur, t.questions ?? '—', t.photos ?? '—', t.onDemand ? L('photo', 'фото') : L('full', 'вся'),
+      ok ? `${t.from}→${t.to}%` : '—', ok ? `${t.to - t.from}` : '—']) tr.append(el('td', {}, String(v)));
+    table.append(tr);
+  }
+  box.append(table);
+}
+
+function filters() {
+  const box = $('filters'); box.replaceChildren();
+  for (const [label, r] of [[L('24 h', '24 ч'), 24 * H], [L('3 days', '3 дня'), 72 * H], [L('7 days', '7 дней'), 168 * H]]) {
+    const b = el('button', { 'aria-pressed': String(r === range) }, label);
+    b.onclick = () => { range = r; render(); };
+    box.append(b);
+  }
+}
+
+function render() {
+  const a = analyse(events);
+  filters(); tiles(a); chart(a); talksTable(a);
+  const n = a.states.length;
+  $('sub').textContent = n ? `${L('Readings', 'Показаний')}: ${n}, ${L('conversations', 'разговоров')}: ${a.talks.length}. ${L('Since', 'С')} ${fmtTime(events[0].t)}.` : L('No data yet: it appears once the app sees the glasses.', 'Данных пока нет: они появятся, когда приложение увидит очки.');
+}
+
+// The app passes the token after # (so it is not sent to the server in the URL); the browser remembers it.
+if (location.hash.length > 1) {
+  localStorage.tok = decodeURIComponent(location.hash.slice(1));
+  history.replaceState(null, '', location.pathname);
+}
+fetch('battery.json', { headers: { authorization: 'Bearer ' + (localStorage.tok || '') } }).then((r) => {
+  if (!r.ok) throw new Error(r.status === 401 ? L('token needed, open this page from the app', 'нужен токен — открой страницу из приложения') : r.status);
+  return r.json();
+}).then((d) => { events = d.events; render(); })
+  .catch((e) => { $('sub').textContent = L('Could not load the data: ', 'Не удалось загрузить данные: ') + e.message; });
+addEventListener('resize', () => events.length && chart(analyse(events)));
+</script>
+</body>
+</html>

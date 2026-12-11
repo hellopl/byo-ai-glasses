@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spoken phrases only; the interface is in English and Russian. -->
+<resources>
+    <string name="say_hello">Hallo! So klinge ich. Gefällt dir die Stimme?</string>
+    <string name="say_wait">Einen Moment.</string>
+    <string name="say_no_glasses_mic">Die Brille gibt das Mikrofon nicht frei. Verbinde Bluetooth neu. Ich höre solange über das Telefon.</string>
+    <string name="say_no_glasses">Die Brille ist getrennt. Ich höre über das Telefon.</string>
+    <string name="say_no_mic">Kein Zugriff auf das Mikrofon. Öffne die App auf dem Telefon.</string>
+    <string name="say_limit">Das Limit des Abos ist erreicht.</string>
+    <string name="say_failed">Die Anfrage ist fehlgeschlagen.</string>
+</resources>

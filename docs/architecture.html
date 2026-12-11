@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Claude Glasses — architecture</title>
+<style>
+:root{--bg:#faf8f5;--card:#fff;--ink:#26221f;--mute:#6b645e;--line:#ddd5cc;--acc:#c65f3f;--ok:#2c7a4b;--un:#9a6a00;--todo:#75689c;--bad:#b3362b}
+@media(prefers-color-scheme:dark){:root{--bg:#1b1918;--card:#262322;--ink:#f1ece7;--mute:#aaa29b;--line:#423c38;--acc:#e08a6b;--ok:#67c08a;--un:#dfae4b;--todo:#b3a6dd;--bad:#f0837a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+main{max-width:560px;margin:auto;padding:20px 16px 48px}
+h1{font-size:24px;margin:0 0 4px}
+h2{font-size:19px;margin:36px 0 8px}
+p{margin:0 0 12px;color:var(--mute)}
+.leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;flex:none}
+.ok{background:var(--ok)}
+.un{border:2px solid var(--un)}
+.todo{border:2px dashed var(--todo)}
+.bad{background:var(--bad);border-radius:2px}
+.n{background:var(--card);border:2px solid var(--acc);border-radius:14px;padding:12px 14px}
+.o{border:2px dashed var(--line);margin-top:10px}
+.w{border-color:var(--bad)}
+.t{display:flex;gap:12px;align-items:center}
+.e{font-size:26px}
+.k{display:block;font-size:13px;color:var(--mute)}
+.c{font-weight:650;font-size:17px}
+.o .c{font-size:16px}
+ul{list-style:none;margin:10px 0 0;padding:10px 0 0;border-top:1px solid var(--line)}
+li{display:flex;align-items:baseline;padding:3px 0;font-size:15px}
+small{color:var(--mute);font-size:14px}
+.a{display:flex;align-items:center;gap:8px;margin-left:24px;min-height:38px;color:var(--mute);font-size:14px}
+.a::before{content:"↕";font-size:24px;color:var(--acc)}
+.f{padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.f div{display:flex;align-items:baseline;color:var(--mute);margin-top:2px}
+</style>
+</head>
+<body><main>
+<h1>Claude Glasses</h1>
+<p>How it is built and what can replace what</p>
+<div class="leg"><span><i class="dot ok"></i>tested</span><span><i class="dot un"></i>ready, not tested</span><span><i class="dot todo"></i>to be written</span></div>
+
+<h2>The main chain</h2>
+<p>Large text: as it is now. Below the line: what can replace it.</p>
+
+<div class="n"><div class="t"><span class="e">👓</span><div><span class="k">Glasses</span><span class="c">mic, sound, camera</span></div></div>
+<ul><li><i class="dot ok"></i><span>phone mic and speaker <small>— switch on by themselves</small></span></li></ul></div>
+<div class="a">Bluetooth</div>
+
+<div class="n"><div class="t"><span class="e">👆</span><div><span class="k">Launch</span><span class="c">long press on the temple</span></div></div>
+<ul><li><i class="dot ok"></i><span>button in the app</span></li><li><i class="dot un"></i><span>Siri on iPhone</span></li></ul></div>
+<div class="a"></div>
+
+<div class="n"><div class="t"><span class="e">📱</span><div><span class="k">Phone</span><span class="c">Android app</span></div></div>
+<ul><li><i class="dot un"></i><span>iPhone + Siri <small>— no camera, no temple press</small></span></li><li><i class="dot todo"></i><span>iOS app <small>— from scratch</small></span></li></ul></div>
+<div class="a">question and photo out, answer back</div>
+
+<div class="n"><div class="t"><span class="e">🔒</span><div><span class="k">Connection</span><span class="c">Tailscale</span></div></div>
+<ul><li><i class="dot un"></i><span>home Wi‑Fi <small>— at home only, no encryption</small></span></li></ul></div>
+<div class="a"></div>
+
+<div class="n"><div class="t"><span class="e">🖥️</span><div><span class="k">Server</span><span class="c">Home Assistant add-on</span></div></div>
+<ul><li><i class="dot un"></i><span>Linux or cloud</span></li><li><i class="dot un"></i><span>macOS, Windows + WSL2</span></li></ul></div>
+<div class="a">your subscription</div>
+
+<div class="n"><div class="t"><span class="e">🧠</span><div><span class="k">Brain</span><span class="c">Claude: Sonnet, Opus</span></div></div>
+<ul><li><i class="dot un"></i><span>Gemini or ChatGPT <small>— straight from the app, no server</small></span></li></ul></div>
+
+<h2>Optional parts</h2>
+<p>It keeps working without these.</p>
+<div class="n o"><div class="t"><span class="e">📷</span><div><span class="c">Photo</span><span class="k">if it fails, Claude answers without it</span></div></div></div>
+<div class="n o"><div class="t"><span class="e">🔊</span><div><span class="c">Silero voice (Russian)</span><span class="k">otherwise the phone speaks</span></div></div></div>
+<div class="n o"><div class="t"><span class="e">🏠</span><div><span class="c">Smart home</span><span class="k">otherwise just a conversation</span></div></div></div>
+
+<h2>When something fails</h2>
+<div class="f">Glasses disconnected<div><i class="dot ok"></i>the phone listens and speaks</div></div>
+<div class="f">Photo failed<div><i class="dot ok"></i>an answer without it, and the reason</div></div>
+<div class="f">Natural voice too slow<div><i class="dot un"></i>phone voice</div></div>
+<div class="f">No smart home<div><i class="dot ok"></i>everything else works</div></div>
+<div class="f">No connection, server or Claude<div><i class="dot bad"></i>no answer</div></div>
+<div class="f">Meta developer mode is gone<div><i class="dot bad"></i>a conversation will not start</div></div>
+
+<h2>What must not break</h2>
+<div class="n"><span class="c">The app–server contract</span><p style="margin:6px 0 0">Question and photo out, answer back. While it holds, the app and the server can be rewritten independently.</p></div>
+
+<h2>The weak point</h2>
+<div class="n w"><span class="c">Dependency on Meta</span><p style="margin:6px 0 0">Today even voice will not start without developer mode. A "voice only" mode would fix that, but it still has to be written.</p></div>
+</main></body></html>
