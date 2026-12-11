@@ -1,10 +1,14 @@
 # BYO AI Glasses
 
-**Bring your own AI to your Ray-Ban Meta glasses**: Claude, on your own subscription and your own computer. Press and hold
-the temple, ask out loud, hear the answer in the glasses. Interrupt it with a tap. Claude can see what you see (one photo,
-when you ask), speaks your language, remembers the conversation, searches the web and, if you want, controls Home Assistant.
+**Bring your own AI to your Ray-Ban Meta glasses. No API key needed**: it works through Claude Code on your
+own computer, on the Claude subscription you already have, with no per-token bills.
 
-Based on [Tupo Vision](https://github.com/KeonyRus/tupo_vision) by KeonyRus · *[По-русски](README.ru.md)*
+Press and hold the temple, ask out loud, hear the answer in the glasses. Interrupt it with a tap. Claude can see what you
+see (one photo, when you ask), speaks your language, remembers the conversation, searches the web and, if you want,
+controls Home Assistant.
+
+Built with [Claude Code](https://claude.com/claude-code), based on [Tupo Vision](https://github.com/KeonyRus/tupo_vision) by
+KeonyRus · *[По-русски](README.ru.md)*
 
 > **This is an experiment.** Tested on one pair of Ray-Ban Meta Gen 1, a Pixel phone (Android) and a Linux server.
 > Not affiliated with Anthropic or Meta.
@@ -17,8 +21,8 @@ mic, sound,             app: speech → text,           server + Claude Code
 camera                  reads the answer aloud        on your Claude subscription
 ```
 
-No API key needed: the server runs Claude Code on your own subscription. Questions and photos go to your computer and
-from there to Anthropic. Speech is recognised by your phone's own speech service.
+The server runs Claude Code, which signs in with your Claude Pro or Max plan; the plan's usual limits apply.
+Questions and photos go to your computer and from there to Anthropic. Speech is recognised by your phone's own speech service.
 
 Diagrams, what can be swapped for what, and what happens when something fails:
 **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
