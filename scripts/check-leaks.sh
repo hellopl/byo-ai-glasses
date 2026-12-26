@@ -1,20 +1,47 @@
 #!/usr/bin/env bash
-# git pre-push hook: stops a push that would publish something private. Install it in a clone:
-#   cp scripts/check-leaks.sh .git/hooks/pre-push
-# A copy, not a link: a link stops working, silently, on a branch without this file.
+# Keeps private things out of the repository. Two git hooks from one file, install both in a clone:
+#   cp scripts/check-leaks.sh .git/hooks/pre-commit && cp scripts/check-leaks.sh .git/hooks/pre-push
+# pre-commit looks at what is being committed, pre-push once more at every commit that leaves. Secrets are looked for
+# by two scanners, gitleaks and trufflehog. Copies, not links: a link stops working, silently, on a branch without this file.
 # Private words, one regex per line, live outside the repository: .git/info/private-words.txt. No list, no push.
 # A private remote needs no check: git config --add leakcheck.skip <url>
 set -uo pipefail
-remote=$1 url=$2
-git config --get-all leakcheck.skip | grep -qxF "$url" && exit 0
+mode=push; [ "$(basename "$0")" = pre-commit ] && mode=commit
+remote=${1:-} url=${2:-}
+[ $mode = push ] && git config --get-all leakcheck.skip | grep -qxF "$url" && exit 0
 words=$(git rev-parse --git-common-dir)/info/private-words.txt
-[ -s "$words" ] || { echo "✗ $words is missing: nothing to check against, not pushing"; exit 1; }
-list=$(mktemp); trap 'rm -f "$list"' EXIT
+[ -s "$words" ] || { echo "✗ $words is missing: nothing to check against, stopped"; exit 1; }
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+list=$tmp/words
 grep -vE '^(#|$)' "$words" > "$list"
-gitleaks=$(git config leakcheck.gitleaks || command -v gitleaks)
-[ -x "$gitleaks" ] || { echo "✗ gitleaks not found (git config leakcheck.gitleaks <path>), secrets cannot be checked"; exit 1; }
+scanner() {
+  local path; path=$(git config "leakcheck.$1" || command -v "$1")
+  [ -x "$path" ] || { echo "✗ $1 not found (git config leakcheck.$1 <path>), secrets cannot be checked" >&2; return 1; }
+  echo "$path"
+}
+gitleaks=$(scanner gitleaks) || exit 1
+trufflehog=$(scanner trufflehog) || exit 1
+# Files on disk, no network: nothing is sent anywhere to be verified.
+second_scan() { "$trufflehog" filesystem "$1" --no-verification --no-update --fail --json 2>/dev/null | grep -oE '"DetectorName":"[^"]+"' | sort -u; [ "${PIPESTATUS[0]}" = 0 ]; }
 # Notes and local settings that must never be committed, whatever is in them.
 files='(^|/)(STATUS|CLAUDE|RESEARCH|REVIEW[^/]*)\.md$|(^|/)\.env$|(^|/)\.env\.[^e]|(^|/)\.(ha-)?token$|^server/(local|workdir)/|\.(jsonl|log|p12|apk|bak[^/]*)$|(^|/)stress\.txt$'
+
+if [ $mode = commit ]; then
+  stop() { echo "✗ $1"; bad=1; }
+  bad=0
+  hit=$(git diff --cached --unified=0 --no-color --text | grep -aE '^\+' | grep -aoiE -f "$list" | sort -u | head -5 | tr '\n' ' ')
+  [ -z "$hit" ] || stop "private words: $hit"
+  names=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=d)
+  hit=$(grep -E "$files" <<<"$names" | tr '\n' ' '); [ -z "$hit" ] || stop "files that stay local: $hit"
+  hit=$(grep -oiE -f "$list" <<<"$names" | sort -u | tr '\n' ' '); [ -z "$hit" ] || stop "private words in file names: $hit"
+  hit=$(git var GIT_AUTHOR_IDENT | grep -vE '@users\.noreply\.github\.com>'); [ -z "$hit" ] || stop "address of the author: $(sed 's/>.*/>/' <<<"$hit")"
+  "$gitleaks" git --staged --no-banner --redact --log-level error . || stop "gitleaks: a secret"
+  mkdir "$tmp/staged"; git -c core.quotePath=false diff --cached --name-only --diff-filter=d -z | git checkout-index -z --stdin --prefix="$tmp/staged/"
+  second_scan "$tmp/staged" || stop "trufflehog: a secret"
+  [ "$bad" = 0 ] || { echo "Nothing was committed."; exit 1; }
+  exit 0
+fi
+
 none=$(git hash-object --stdin </dev/null | tr '0-9a-f' '0')
 bad=0
 say() { echo "✗ $(git log -1 --format='%h %s' "$1" | cut -c1-70): $2"; bad=1; }
@@ -30,10 +57,13 @@ while read -r _ sha ref old; do
     [ -z "$hit" ] || say "$c" "private words in the message or the author: $hit"
     hit=$(git show -s --format='%ae%n%ce' "$c" | grep -vE '@users\.noreply\.github\.com$|^noreply@github\.com$' | sort -u | tr '\n' ' ')
     [ -z "$hit" ] || say "$c" "address of the author: $hit"
-    hit=$(git show -m --format= --name-only --diff-filter=d "$c" | grep -E "$files" | sort -u | tr '\n' ' ')
+    hit=$(git -c core.quotePath=false show -m --format= --name-only --diff-filter=d "$c" | grep -E "$files" | sort -u | tr '\n' ' ')
     [ -z "$hit" ] || say "$c" "files that stay local: $hit"
-    hit=$(git show -m --format= --name-only "$c" | grep -oiE -f "$list" | sort -u | tr '\n' ' ')
+    hit=$(git -c core.quotePath=false show -m --format= --name-only "$c" | grep -oiE -f "$list" | sort -u | tr '\n' ' ')
     [ -z "$hit" ] || say "$c" "private words in file names: $hit"
+    # Every added line of the commit in one file, for the second scanner.
+    mkdir "$tmp/$c"; git show -m --format=%B --unified=0 --no-color --text "$c" | sed -nE 's/^\+//p' > "$tmp/$c/added.txt"
+    second_scan "$tmp/$c" || say "$c" "trufflehog: a secret"
   done < <(git rev-list "${range[@]}")
   "$gitleaks" git --no-banner --redact --log-level error --log-opts="${range[*]}" . || { echo "✗ gitleaks: a secret in $ref"; bad=1; }
 done
