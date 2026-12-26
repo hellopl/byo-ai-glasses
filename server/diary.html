@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diary</title>
+<style>
+  :root { color-scheme: light dark; --page: #fff8f5; --text: #231916; --muted: #65544d; --mine: #ffdbcd; --mine-text: #5b2409; --his: #f5e4de; --accent: #9a4523; }
+  @media (prefers-color-scheme: dark) { :root { --page: #151211; --text: #efe0db; --muted: #c9b8b1; --mine: #72351b; --mine-text: #ffdbcd; --his: #2d2826; --accent: #ffb595; } }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 720px; padding: 16px; background: var(--page); color: var(--text); font: 16px/1.45 system-ui, sans-serif; }
+  h1 { font-size: 22px; margin: 4px 0 12px; }
+  input { width: 100%; padding: 12px 16px; border-radius: 999px; border: 1px solid var(--muted); background: transparent; color: inherit; font: inherit; }
+  h2 { font-size: 14px; color: var(--accent); margin: 28px 0 8px; position: sticky; top: 0; background: var(--page); padding: 6px 0; }
+  article { margin: 0 0 18px; display: flex; flex-direction: column; gap: 6px; }
+  article time { color: var(--muted); font-size: 12px; align-self: flex-end; }
+  .q, .a { padding: 10px 14px; border-radius: 20px; max-width: 86%; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .q { background: var(--mine); color: var(--mine-text); align-self: flex-end; border-bottom-right-radius: 6px; }
+  .a { background: var(--his); align-self: flex-start; border-bottom-left-radius: 6px; }
+  img { align-self: flex-end; max-width: min(320px, 86%); border-radius: 20px; display: block; }
+  #more { display: block; margin: 12px auto; padding: 12px 20px; border-radius: 999px; border: 0; background: var(--his); color: inherit; font: inherit; }
+  .note { color: var(--muted); }
+</style>
+</head>
+<body>
+<h1 id="title"></h1>
+<input id="find" type="search" autocomplete="off">
+<main id="list"></main>
+<button id="more" hidden></button>
+<script>
+const ru = (navigator.language || '').startsWith('ru');
+const L = (en, r) => (ru ? r : en);
+const $ = (id) => document.getElementById(id);
+document.documentElement.lang = ru ? 'ru' : 'en';
+document.title = $('title').textContent = L('Diary of the glasses', 'Дневник очков');
+$('find').placeholder = L('Search', 'Поиск');
+$('more').textContent = L('Show earlier', 'Показать раньше');
+// The token comes after # (never sent in the address) and is remembered by this browser.
+if (location.hash.length > 1) { localStorage.tok = location.hash.slice(1); history.replaceState(null, '', location.pathname); }
+const head = { authorization: 'Bearer ' + (localStorage.tok || '') };
+const PAGE = 60;
+let all = [], shown = PAGE;
+// Text goes in as text, never as HTML: questions and answers may contain anything.
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+const seen = new IntersectionObserver((items) => items.forEach(async (i) => {
+  if (!i.isIntersecting) return;
+  seen.unobserve(i.target);
+  const r = await fetch('diary/photo/' + i.target.dataset.name, { headers: head });
+  if (r.ok) i.target.src = URL.createObjectURL(await r.blob()); else i.target.remove();
+}), { rootMargin: '600px' });
+function draw() {
+  const words = $('find').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const found = all.filter((e) => words.every((w) => (e.q + ' ' + e.a).toLowerCase().includes(w)));
+  const list = $('list');
+  list.replaceChildren();
+  if (!found.length) list.append(el('p', 'note', words.length ? L('Nothing found', 'Ничего не нашлось') : L('Nothing here yet', 'Пока пусто')));
+  let day = '';
+  for (const e of found.slice(0, shown)) {
+    const d = e.local.slice(0, 10);
+    if (d !== day) { day = d; list.append(el('h2', '', new Date(d + 'T12:00').toLocaleDateString(ru ? 'ru' : undefined, { weekday: 'long', day: 'numeric', month: 'long' }))); }
+    const a = el('article');
+    a.append(el('time', '', e.local.slice(11, 16) + (e.via === 'home' ? L(' · home', ' · дом') : '') + (e.deep ? L(' · deep', ' · подумал глубже') : '')));
+    a.append(el('div', 'q', e.q));
+    if (e.photo) { const i = el('img'); i.alt = L('Photo from the glasses', 'Фото с очков'); i.dataset.name = e.photo; i.style.minHeight = '120px'; a.append(i); seen.observe(i); }
+    if (e.a) a.append(el('div', 'a', e.a));
+    list.append(a);
+  }
+  $('more').hidden = found.length <= shown;
+}
+$('find').oninput = () => { shown = PAGE; draw(); };
+$('more').onclick = () => { shown += PAGE; draw(); };
+fetch('diary.json', { headers: head }).then((r) => {
+  if (!r.ok) throw new Error(r.status === 401 ? L('token needed, open this page from the app', 'нужен токен, открой страницу из приложения') : r.status);
+  return r.json();
+}).then((d) => { all = d.entries; draw(); }).catch((e) => $('list').replaceChildren(el('p', 'note', String(e.message))));
+</script>
+</body>
+</html>

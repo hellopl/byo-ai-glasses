@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.TupoVision" parent="android:Theme.Material.NoActionBar">
-        <item name="android:colorBackground">#101114</item>
+    <!-- Only the window behind Compose; the colors of the screens are in Theme.kt. -->
+    <style name="Theme.TupoVision" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorBackground">#FFF8F5</item>
     </style>
 </resources>

@@ -13,16 +13,14 @@
     <string name="phase_paused">Paused</string>
 
     <!-- Header -->
-    <string name="header_standby">Waiting for a long press on the temple</string>
     <string name="header_linked">Glasses linked</string>
-    <string name="header_setup">Setup needed</string>
-    <string name="glasses_level">Glasses: %1$d%%</string>
-    <string name="glasses_level_charging">Glasses: %1$d%% · charging</string>
+    <string name="glasses_level">%1$d%%</string>
+    <string name="glasses_level_charging">%1$d%% · charging</string>
 
     <!-- Conversation -->
     <string name="talk">Talk</string>
     <string name="stop">Stop</string>
-    <string name="finish_setup">Finish the setup below first.</string>
+    <string name="finish_setup">A few steps before the first conversation</string>
     <string name="first_sound">First sound after %1$.1f s</string>
     <string name="frame_description">Picture from the glasses camera</string>
 
@@ -32,7 +30,7 @@
     <string name="grant_permissions">Grant permissions</string>
     <string name="setup_meta">Meta AI app installed</string>
     <string name="open_meta">Open Meta AI in Google Play</string>
-    <string name="setup_server">Claude server set (the Claude card below)</string>
+    <string name="setup_server">Claude server set (Settings → Claude)</string>
     <string name="setup_linked">Glasses linked (%1$s)</string>
     <string name="link_glasses">Link glasses through Meta AI</string>
     <string name="link_hint">Meta AI must be in developer mode: Settings → App Info, tap the version 5 times, turn on Developer Mode and install Device Access Toolkit. If Meta AI says “Error while opening link”, turn developer mode off and on again.</string>
@@ -62,7 +60,7 @@
     <string name="server_home">smart home</string>
     <string name="continue_phrase">Let me finish the phrase</string>
     <string name="continue_phrase_hint">After your question the app listens 1.5 s more. If you go on, Claude drops the first half and answers the whole question.</string>
-    <string name="auto_stop">Let go of the glasses after 20 s of silence</string>
+    <string name="auto_stop">Let go of the glasses after 10 s of silence (20 s before the first question)</string>
     <string name="auto_stop_hint">Like Meta AI: you ask, the conversation closes, the battery and the microphone are free.</string>
     <string name="photo_session">Glasses session for photos only</string>
     <string name="photo_session_hint">Battery experiment: the link to the glasses camera opens with the first photo and stays until the end of the conversation; without photos there is none. The first photo takes 1–2 s longer. Compare the drain in Battery with this on and off.</string>
@@ -73,15 +71,14 @@
     <!-- Voice -->
     <string name="voice">Voice</string>
     <string name="speech_language">Conversation language</string>
-    <string name="speech_language_hint">You speak and Claude answers in this language.</string>
     <string name="as_phone_language">As on the phone: %1$s</string>
     <string name="glasses_mic">Glasses microphone</string>
     <string name="glasses_mic_hint">Turn off if the glasses hear worse than the phone: answers will sound clearer.</string>
     <string name="a2dp">Full-quality answers (A2DP)</string>
     <string name="a2dp_hint">Experiment: the glasses microphone is released during the answer, so it sounds like music rather than a phone call. Then the microphone comes back.</string>
     <string name="live_voice">Natural voice (server)</string>
-    <string name="live_voice_hint">The server voices the answers (Silero or Gemini): more natural, but starts 1–4 s later. On an error or without a connection the phone speaks at once. Silero speaks Russian only.</string>
-    <string name="live_voice_picker">Natural voice</string>
+    <string name="live_voice_hint">The server voices the answers (Silero, Grok or Gemini) and starts within a second or two. On an error or without a connection the phone speaks. Silero speaks Russian only.</string>
+    <string name="live_voice_picker">Voice on the server</string>
     <string name="tts_engine">Speech engine</string>
     <string name="as_on_phone">As on the phone</string>
     <string name="tts_voice">Answer voice</string>
@@ -99,15 +96,15 @@
     <string name="quality_very_high">very high quality</string>
     <string name="quality_high">high quality</string>
     <string name="quality_normal">normal quality</string>
-    <string name="voice_eugene">Eugene (Silero): local, no limit, Russian</string>
-    <string name="voice_aidar">Aidar (Silero): local, no limit, Russian</string>
-    <string name="voice_charon">Charon (Gemini): calm, 10 phrases a day</string>
-    <string name="voice_puck">Puck (Gemini): upbeat</string>
-    <string name="voice_achird">Achird (Gemini): friendly</string>
-    <string name="voice_orus">Orus (Gemini): firm</string>
-    <string name="voice_iapetus">Iapetus (Gemini): clear</string>
-    <string name="voice_algieba">Algieba (Gemini): soft</string>
-    <string name="voice_fenrir">Fenrir (Gemini): emotional</string>
+    <string name="voice_eugene">Eugene · Silero: local, no limit, Russian</string>
+    <string name="voice_aidar">Aidar · Silero: local, no limit, Russian</string>
+    <string name="voice_charon">Charon · Gemini: calm, 10 phrases a day</string>
+    <string name="voice_puck">Puck · Gemini: upbeat</string>
+    <string name="voice_achird">Achird · Gemini: friendly</string>
+    <string name="voice_orus">Orus · Gemini: firm</string>
+    <string name="voice_iapetus">Iapetus · Gemini: clear</string>
+    <string name="voice_algieba">Algieba · Gemini: soft</string>
+    <string name="voice_fenrir">Fenrir · Gemini: emotional</string>
     <string name="route_release">%1$s in %2$d ms</string>
     <string name="route_mic_back">%1$s · microphone in %2$d ms</string>
     <string name="route_mic_lost">%1$s · microphone in %2$d ms (not back)</string>
@@ -119,13 +116,12 @@
     <string name="help_problem">Report a problem</string>
 
     <!-- More -->
-    <string name="more">More</string>
     <string name="app_language">App language</string>
     <string name="ai_engine">AI engine</string>
     <string name="engine_claude">Claude: your own server (main)</string>
     <string name="engine_gemini">Gemini Live: live voice, video all the time, Gemini key</string>
     <string name="engine_chatgpt">ChatGPT: on a ChatGPT plan</string>
-    <string name="engine_claude_hint">The server is set up in the Claude card.</string>
+    <string name="engine_claude_hint">The server is set up in Settings → Claude.</string>
     <string name="gemini_key_saved">Gemini key saved on the phone</string>
     <string name="delete_key">Delete key</string>
     <string name="gemini_key">Key from aistudio.google.com</string>
@@ -138,7 +134,6 @@
     <string name="sign_in">Sign in to ChatGPT</string>
     <string name="photo_mode">Photo instead of a video frame</string>
     <string name="photo_mode_hint">Sharper for small text, but slower.</string>
-    <string name="glasses_and_spotify">Glasses and Spotify</string>
     <string name="link_state">Link: %1$s</string>
     <string name="glasses_online">Glasses online (devices: %1$d)</string>
     <string name="unlink">Unlink glasses</string>
@@ -150,12 +145,12 @@
 
     <!-- Errors -->
     <string name="err_permissions">Grant the Bluetooth and microphone permissions first</string>
-    <string name="err_signin_offline">ChatGPT sign-in: the browser signed in, but the app itself could not reach auth.openai.com. Details are in the log below.</string>
+    <string name="err_signin_offline">ChatGPT sign-in: the browser signed in, but the app itself could not reach auth.openai.com. Details are in Settings → Log.</string>
     <string name="err_signin">ChatGPT sign-in: %1$s</string>
     <string name="err_gemini_key">Save a Gemini API key first</string>
     <string name="err_chatgpt">Sign in to ChatGPT first</string>
     <string name="err_put_on">Put the glasses on first: launch from the temple follows the Bluetooth audio device in use now</string>
-    <string name="err_notifications">Launch from the temple needs notification access. Grant it with the button under the switch.</string>
+    <string name="err_notifications">Launch from the temple needs notification access: Settings → Launch from the temple.</string>
     <string name="err_standby">Could not start waiting for the gesture: %1$s</string>
     <string name="err_camera_gesture">No standing camera access. Start once from the app and pick Always allow in Meta AI.</string>
     <string name="err_camera_denied">Meta AI did not grant access to the glasses camera</string>
@@ -193,4 +188,54 @@
     <string name="why_session">the session with the glasses did not open (%1$s)</string>
     <string name="why_photo">photo error: %1$s</string>
     <string name="why_unknown">reason unknown</string>
+
+    <string name="voice_rex">Rex · Grok: confident, paid key</string>
+    <string name="voice_leo">Leo · Grok: authoritative, paid key</string>
+    <string name="voice_sal">Sal · Grok: balanced, paid key</string>
+    <string name="voice_started">%1$s in %2$.1f s</string>
+    <string name="settings">Settings</string>
+    <string name="back">Back</string>
+    <string name="ready_title">How can I help?</string>
+    <string name="ready_hint">Tap the button and speak</string>
+    <string name="standby_hint">Long press on the temple, or tap the button</string>
+    <string name="group_sound">Sound</string>
+    <string name="group_answer">Answer voice</string>
+    <string name="group_recognition">Speech</string>
+    <string name="group_server">Server</string>
+    <string name="group_battery">Battery and camera</string>
+    <string name="group_app">App</string>
+    <string name="glasses_title">Glasses</string>
+    <string name="state_on">On</string>
+    <string name="state_off">Off</string>
+    <string name="not_set">Not set</string>
+    <string name="glasses_not_linked">Not linked</string>
+    <string name="log_empty">Nothing here yet</string>
+    <string name="battery_report">Glasses battery report</string>
+    <string name="engine_claude_short" translatable="false">Claude</string>
+    <string name="preview_title">Listen to a sample</string>
+
+    <string name="why_not_worn">the glasses are not being worn</string>
+    <string name="why_folded">the glasses are folded</string>
+    <string name="why_power">the battery of the glasses cannot supply enough power for the camera</string>
+    <string name="why_low">the battery of the glasses is too low</string>
+    <string name="why_hot">the glasses are too hot</string>
+    <string name="why_health">the glasses refuse: battery or temperature</string>
+    <string name="why_update">the glasses need an update: open the BYO AI Glasses app on the phone and tap “Update in Meta AI”</string>
+    <string name="why_old_app">this app is too old for the glasses, a new version is needed</string>
+    <string name="update_app">The glasses need an update of Device Access Toolkit before the camera works.</string>
+    <string name="update_firmware">The firmware of the glasses is too old for this app.</string>
+    <string name="update_open">Update in Meta AI</string>
+
+    <string name="update_to">Update to %1$s</string>
+    <string name="update_downloading">Downloading: %1$d%%</string>
+    <string name="update_installing">Installing…</string>
+    <string name="update_failed">The update failed: %1$s</string>
+    <string name="update_allow">Allow this app to install updates, come back and tap the button again.</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_none">You have the latest version</string>
+    <string name="update_channel">Updates</string>
+    <string name="updated_title">Updated to %1$s</string>
+    <string name="updated_text">Open the app once so that the long press on the glasses works again.</string>
+    <string name="diary">Diary</string>
+    <string name="diary_hint">Questions, answers and photos on your server</string>
 </resources>

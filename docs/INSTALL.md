@@ -19,7 +19,7 @@ Go through the whole list: if something is missing, the rest will not work.
 ### Glasses and phone
 - [ ] **Ray-Ban Meta** paired with the **Meta AI** app. Tested on Gen 1. Gen 2, Oakley Meta and others are supported by
       Meta's SDK but have not been tested with this app.
-- [ ] **Glasses firmware V128 or newer, Meta AI V292 or newer**: required by SDK 1.0.1, which the app is built with.
+- [ ] **Glasses firmware V130 or newer, Meta AI V302 or newer**: required by SDK 1.2.0, which the app is built with.
 - [ ] **A phone with Android 12+** and Google services. An iPhone will not do:
       [why, and what is possible](IOS.md).
 - [ ] **Spotify** on the phone, used only as a "button": a long press on the glasses starts it, and the app notices.
@@ -73,7 +73,7 @@ cd byo-ai-glasses
 The installer checks the requirements, creates a password (token), sets up autostart, asks Claude a test question and
 prints a **connection string** like `http://100.x.y.z:8787#token`. To see it again: `./install.sh --connect`.
 
-You need not choose a language here: Claude answers in the one you speak. If that is Russian, `./install.sh --voice` adds a natural voice (~1 GB) instead of the phone's. In other
+You need not choose a language here: Claude answers in the one you speak. If that is Russian, `./install.sh --voice` adds a natural voice (~1 GB) instead of the phone's. A paid xAI key (`XAI_API_KEY` in `server/.env`) adds Grok voices in about 20 languages. In other
 languages the phone's own voice is used.
 
 ✅ **Done when you see** `✓ Claude replies: …`.
@@ -84,12 +84,12 @@ languages the phone's own voice is used.
 2. Download `byo-ai-glasses.apk` from this repository's **Releases** page and open it. Android will ask to allow
    installs from the browser; allow it.
 3. Open **BYO AI Glasses** → **Grant permissions**: Bluetooth and microphone.
-4. The **Claude** card → the **Server** field → paste the connection string →
+4. The gear → **Claude** → the **Server** field → paste the connection string →
    **Check connection**. A notes app or a password manager is a handy way to get the string to the
    phone; a public chat is not.
    ✅ You should see **Server responds**.
 5. Put the glasses on → **Link glasses through Meta AI** → confirm in Meta AI.
-6. Want to talk in a language other than your phone's? **Voice → Conversation language**.
+6. Want to talk in a language other than your phone's? The gear → **Voice → Conversation language**.
 7. Tap **Talk** and ask something. The first time, Meta AI asks about the camera: choose
    **Always allow**, otherwise launching from the temple will not work.
 
@@ -98,7 +98,7 @@ languages the phone's own voice is used.
 ## Step 4. Launch with a long press
 
 1. In **Meta AI**: glasses settings → **Tap and hold** → **Music → Spotify**.
-2. In **BYO AI Glasses** → **Launch from the temple** → **Grant notification access**. The app does not read notifications: Android simply does not reveal that Spotify has started
+2. In **BYO AI Glasses** → the gear → **Launch from the temple** → **Grant notification access**. The app does not read notifications: Android simply does not reveal that Spotify has started
    otherwise. Is the switch greyed out? Settings → Apps → BYO AI Glasses → ⋮ → **Allow restricted settings**.
 3. With the glasses on, turn on **Long press starts a conversation**.
 4. Android settings → Apps → BYO AI Glasses → Battery → **Unrestricted**, so that the system does not close the app.
@@ -117,16 +117,16 @@ languages the phone's own voice is used.
 | "remember that…" | saved to memory on your computer |
 
 **To interrupt**, press and hold the temple again while Claude thinks or speaks: it goes silent, beeps and listens. A short
-tap does the same. While Claude is listening, a press ends the conversation and a short tap does nothing. After 20 seconds
-of silence the conversation ends by itself.
+tap does the same. While Claude is listening, a press ends the conversation and a short tap does nothing. After 10 seconds
+of silence after an answer (20 seconds before the first question) the conversation ends by itself.
 
 **The beep means "speak now"**: you hear it after every answer and after every interruption.
 
 **You may pause mid-sentence**: for 1.5 seconds after your question the app goes on listening, and if you continue, Claude
 answers the whole of it (**Let me finish the phrase** in the settings).
 
-The conversation is in the language of your phone or the one picked in **Voice → Conversation language**. The interface is
-in English and Russian: **More → App language** (Android 13+; on Android 12 it follows the phone).
+The conversation is in the language of your phone or the one picked in the gear → **Voice → Conversation language**. The interface is
+in English and Russian: the gear → **App language** (Android 13+; on Android 12 it follows the phone).
 
 ## Troubleshooting
 
@@ -141,12 +141,12 @@ Start on the computer: `./install.sh --check`.
 | No beep, Spotify plays | open the app once; check **Launch from the temple** and notification access |
 | **No access to the microphone** | open the app on the phone: after a restart Android withholds the microphone in the background |
 | **The glasses are not giving me the microphone**, answers come from the phone | turn Bluetooth off and on; put the glasses in the case for half a minute |
-| No photo | charge the glasses; **restart them**: after updating to v128 the camera may stop working, a [known Meta bug](https://wearables.developer.meta.com/docs/develop/dat/knownissues/) |
+| No photo | Claude says why. If the app shows **Update in Meta AI**, tap it: the glasses need a newer Device Access Toolkit. Otherwise charge the glasses; **restart them**: after updating to v128 the camera may stop working, a [known Meta bug](https://wearables.developer.meta.com/docs/develop/dat/knownissues/) |
 | The phone's voice instead of the natural one | `./install.sh --voice`; the natural voice speaks Russian only |
 | Claude does not hear or speak your language | install that language for speech recognition and for the voice in Android settings (search for "text-to-speech" and "speech") |
 | The server does not start | Linux: `journalctl --user -u byo-ai-glasses -n 50`; macOS: `server/server.log` |
 
-Still stuck? [Open an issue](../../../issues/new/choose), in any language, or use **Report a problem** at the bottom of the app.
+Still stuck? [Open an issue](../../../issues/new/choose), in any language, or use **Report a problem** in the settings of the app.
 
 ## Updating
 

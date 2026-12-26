@@ -56,7 +56,7 @@ flowchart TB
 | Connection | Tailscale ✅ | home Wi-Fi 🟡 (`--lan`) | use away from home, encryption |
 | Server | Home Assistant add-on ✅ | Linux, cloud, macOS, WSL2 🟡 | nothing |
 | Brain | Claude Sonnet / Opus ✅ | Gemini Live, ChatGPT 🟡 | memory, smart home, your Claude |
-| Voice | Silero ✅ (Russian only) | Gemini through Home Assistant ✅, phone voice 🟡 | voice quality |
+| Voice | Silero ✅ (Russian only) | Grok TTS (paid xAI key) 🟡, Gemini through Home Assistant ✅, phone voice 🟡 | voice quality |
 | Smart home | Home Assistant ✅ | remove it ✅ | home control |
 
 ## 3. When something fails
@@ -74,11 +74,11 @@ flowchart TB
   K -->|"yes, worked"| V
   K -->|"yes, failed"| K2["answer without it<br/>and the reason"]
   K2 --> V
-  V -->|yes| O1["🔊 Silero"]
+  V -->|yes| O1["🔊 Silero (or Grok, Gemini)"]
   V -->|no| O2["🔊 phone voice"]
 ```
 
-Switching is automatic. The fallbacks new in version 0.1.31 have not been tested on the glasses yet.
+Switching is automatic. If Grok is late or fails, Silero says the phrase (Russian only), then the phone. The fallbacks new in version 0.1.31 have not been tested on the glasses yet.
 
 ## 4. What must not break
 
@@ -87,7 +87,7 @@ This is all the app and the server know about each other. While the contract hol
 | Request | Sends | Gets back |
 |---|---|---|
 | `POST /ask` (required) | `{text, image?, media_type?, lang?, stream?, cut?}` | `{answer, need_camera}` |
-| `POST /tts` (optional) | `{text, voice}` | audio; on any error the phone speaks |
+| `POST /tts` (optional) | `{text, voice, lang, stream}` | audio; with `stream` raw PCM as it is made; on any error the phone speaks |
 | `GET /check` (connection check) | — | `{ok, model, …}` |
 
 Every request carries the header `Authorization: Bearer <token>`.

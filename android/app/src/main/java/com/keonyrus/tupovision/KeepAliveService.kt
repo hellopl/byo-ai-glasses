@@ -15,8 +15,9 @@ import android.os.PowerManager
 import android.util.Log
 
 /**
- * Keeps the conversation alive with the screen off: a foreground service with a notification and a
- * partial wake lock. The work itself lives in [Engine].
+ * Keeps the conversation alive with the screen off: a foreground service with a notification. In
+ * standby it only waits for the gesture, which needs no wake lock (see [ConversationWakeLock]). The
+ * work itself lives in [Engine].
  */
 class KeepAliveService : Service() {
 
@@ -25,9 +26,6 @@ class KeepAliveService : Service() {
     private const val CHANNEL_ID = "conversation"
     private const val NOTIFICATION_ID = 1001
     private const val ACTION_STOP = "com.keonyrus.tupovision.STOP"
-    private const val WAKELOCK_TAG = "TupoVision::Conversation"
-    // Backstop for a leaked lock; the normal release is in releaseWakeLock().
-    private const val WAKELOCK_TIMEOUT_MS = 3L * 60L * 60L * 1000L
 
     /** Android withheld the microphone (started from the background): the app must be opened. */
     @Volatile var micDenied = false
@@ -48,8 +46,6 @@ class KeepAliveService : Service() {
       }
     }
   }
-
-  private var wakeLock: PowerManager.WakeLock? = null
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -74,18 +70,11 @@ class KeepAliveService : Service() {
       }
     }
     if (intent?.action == ACTION_STOP) {
-      releaseWakeLock()
       stopForeground(STOP_FOREGROUND_REMOVE)
       stopSelf()
       return START_NOT_STICKY
     }
-    acquireWakeLock()
     return START_NOT_STICKY
-  }
-
-  override fun onDestroy() {
-    releaseWakeLock()
-    super.onDestroy()
   }
 
   /** The microphone type is only legal once the user has granted the microphone. */
@@ -124,18 +113,31 @@ class KeepAliveService : Service() {
         .setCategory(Notification.CATEGORY_SERVICE)
         .build()
   }
+}
 
-  private fun acquireWakeLock() {
-    if (wakeLock != null) return
-    val power = getSystemService(Context.POWER_SERVICE) as PowerManager
-    wakeLock =
-        power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKELOCK_TAG).apply {
-          acquire(WAKELOCK_TIMEOUT_MS)
-        }
+/**
+ * Keeps the CPU awake while a conversation runs, and only then. Standby holds none: the gesture
+ * arrives as a media session event, which wakes the app by itself. Call on the main thread.
+ */
+object ConversationWakeLock {
+  private const val TAG = "TupoVision::Conversation"
+  // Backstop for a leaked lock; the normal release is when the conversation ends.
+  private const val TIMEOUT_MS = 3L * 60L * 60L * 1000L
+  private var lock: PowerManager.WakeLock? = null
+
+  fun acquire(context: Context) {
+    val current =
+        lock
+            ?: context
+                .getSystemService(PowerManager::class.java)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, TAG)
+                .apply { setReferenceCounted(false) }
+                .also { lock = it }
+    // Every conversation arms it anew, so a lock that timed out earlier is held again.
+    current.acquire(TIMEOUT_MS)
   }
 
-  private fun releaseWakeLock() {
-    wakeLock?.let { if (it.isHeld) it.release() }
-    wakeLock = null
+  fun release() {
+    lock?.let { if (it.isHeld) it.release() }
   }
 }

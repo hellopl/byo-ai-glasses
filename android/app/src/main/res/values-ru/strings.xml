@@ -10,15 +10,13 @@
     <string name="phase_speaking">Отвечаю</string>
     <string name="phase_paused">Пауза</string>
 
-    <string name="header_standby">Жду долгое нажатие на дужку</string>
     <string name="header_linked">Очки подключены</string>
-    <string name="header_setup">Нужна настройка</string>
-    <string name="glasses_level">Очки: %1$d%%</string>
-    <string name="glasses_level_charging">Очки: %1$d%% · заряжаются</string>
+    <string name="glasses_level">%1$d%%</string>
+    <string name="glasses_level_charging">%1$d%% · заряжаются</string>
 
     <string name="talk">Поговорить</string>
     <string name="stop">Остановить</string>
-    <string name="finish_setup">Сначала закончи настройку ниже.</string>
+    <string name="finish_setup">Несколько шагов до первого разговора</string>
     <string name="first_sound">Первый звук через %1$.1f с</string>
     <string name="frame_description">Кадр с камеры очков</string>
 
@@ -27,7 +25,7 @@
     <string name="grant_permissions">Дать разрешения</string>
     <string name="setup_meta">Приложение Meta AI установлено</string>
     <string name="open_meta">Открыть Meta AI в Google Play</string>
-    <string name="setup_server">Сервер Claude указан (карточка «Claude» ниже)</string>
+    <string name="setup_server">Сервер Claude указан (Настройки → Claude)</string>
     <string name="setup_linked">Очки привязаны (%1$s)</string>
     <string name="link_glasses">Привязать очки через Meta AI</string>
     <string name="link_hint">Нужен режим разработчика в Meta AI: Настройки → О приложении, 5 раз тапнуть по версии, включить Developer Mode и установить Device Access Toolkit. Если Meta AI пишет «Error while opening link» — выключи и включи режим разработчика снова.</string>
@@ -54,8 +52,8 @@
     <string name="server_voice">живой голос</string>
     <string name="server_home">умный дом</string>
     <string name="continue_phrase">Дать договорить фразу</string>
-    <string name="continue_phrase_hint">После вопроса приложение слушает ещё 1,5 с. Если вы продолжите, Claude бросит первую половину и ответит на весь вопрос.</string>
-    <string name="auto_stop">Отпускать очки после 20 с тишины</string>
+    <string name="continue_phrase_hint">После вопроса приложение слушает ещё 1,5 с. Если продолжишь, Claude бросит первую половину и ответит на весь вопрос.</string>
+    <string name="auto_stop">Отпускать очки после 10 с тишины (до первого вопроса — 20 с)</string>
     <string name="auto_stop_hint">Как у Meta AI: спросил — разговор закрылся, батарея и микрофон свободны.</string>
     <string name="photo_session">Сессия очков только для фото</string>
     <string name="photo_session_hint">Эксперимент для батареи: связь с камерой очков открывается с первым фото и держится до конца разговора; без фото её нет. Первое фото на 1–2 с дольше. Сравни расход в «Батарее» с включённым и выключенным.</string>
@@ -65,15 +63,14 @@
 
     <string name="voice">Голос</string>
     <string name="speech_language">Язык разговора</string>
-    <string name="speech_language_hint">На этом языке говоришь ты и отвечает Claude.</string>
     <string name="as_phone_language">Как в телефоне: %1$s</string>
     <string name="glasses_mic">Микрофон очков</string>
     <string name="glasses_mic_hint">Выключи, если очки слышат хуже телефона: тогда звук ответа будет чище.</string>
     <string name="a2dp">Полноценный звук ответа (A2DP)</string>
     <string name="a2dp_hint">Эксперимент: на время ответа микрофон очков отпускается, и звук идёт как музыка, а не как звонок. Потом микрофон включается снова.</string>
     <string name="live_voice">Живой голос (сервер)</string>
-    <string name="live_voice_hint">Ответы Claude озвучивает сервер (Silero или Gemini): естественнее, но начинает на 1–4 с позже. Ошибка или нет связи — сразу голос телефона. Silero говорит только по-русски.</string>
-    <string name="live_voice_picker">Живой голос</string>
+    <string name="live_voice_hint">Ответы озвучивает сервер (Silero, Grok или Gemini), звук начинается через секунду-две. Ошибка или нет связи — говорит телефон. Silero говорит только по-русски.</string>
+    <string name="live_voice_picker">Голос на сервере</string>
     <string name="tts_engine">Синтезатор речи</string>
     <string name="as_on_phone">Как в телефоне</string>
     <string name="tts_voice">Голос ответа</string>
@@ -91,15 +88,15 @@
     <string name="quality_very_high">очень высокое качество</string>
     <string name="quality_high">высокое качество</string>
     <string name="quality_normal">обычное качество</string>
-    <string name="voice_eugene">Eugene (Silero) — локальный, без лимита</string>
-    <string name="voice_aidar">Aidar (Silero) — локальный, без лимита</string>
-    <string name="voice_charon">Charon (Gemini) — спокойный, 10 фраз в день</string>
-    <string name="voice_puck">Puck (Gemini) — бодрый</string>
-    <string name="voice_achird">Achird (Gemini) — дружелюбный</string>
-    <string name="voice_orus">Orus (Gemini) — твёрдый</string>
-    <string name="voice_iapetus">Iapetus (Gemini) — чёткий</string>
-    <string name="voice_algieba">Algieba (Gemini) — мягкий</string>
-    <string name="voice_fenrir">Fenrir (Gemini) — эмоциональный</string>
+    <string name="voice_eugene">Eugene · Silero: локальный, без лимита</string>
+    <string name="voice_aidar">Aidar · Silero: локальный, без лимита</string>
+    <string name="voice_charon">Charon · Gemini: спокойный, 10 фраз в день</string>
+    <string name="voice_puck">Puck · Gemini: бодрый</string>
+    <string name="voice_achird">Achird · Gemini: дружелюбный</string>
+    <string name="voice_orus">Orus · Gemini: твёрдый</string>
+    <string name="voice_iapetus">Iapetus · Gemini: чёткий</string>
+    <string name="voice_algieba">Algieba · Gemini: мягкий</string>
+    <string name="voice_fenrir">Fenrir · Gemini: эмоциональный</string>
     <string name="route_release">%1$s за %2$d мс</string>
     <string name="route_mic_back">%1$s · микрофон за %2$d мс</string>
     <string name="route_mic_lost">%1$s · микрофон за %2$d мс (не вернулся)</string>
@@ -109,13 +106,12 @@
     <string name="help_question">Задать вопрос</string>
     <string name="help_problem">Сообщить о проблеме</string>
 
-    <string name="more">Дополнительно</string>
     <string name="app_language">Язык приложения</string>
     <string name="ai_engine">Движок ИИ</string>
     <string name="engine_claude">Claude — свой сервер (основной)</string>
     <string name="engine_gemini">Gemini Live — живой голос, видео всё время, ключ Gemini</string>
     <string name="engine_chatgpt">ChatGPT — по подписке ChatGPT</string>
-    <string name="engine_claude_hint">Сервер настраивается в карточке «Claude».</string>
+    <string name="engine_claude_hint">Сервер настраивается в разделе «Claude».</string>
     <string name="gemini_key_saved">Ключ Gemini сохранён на телефоне</string>
     <string name="delete_key">Удалить ключ</string>
     <string name="gemini_key">Ключ с aistudio.google.com</string>
@@ -128,7 +124,6 @@
     <string name="sign_in">Войти в ChatGPT</string>
     <string name="photo_mode">Фото вместо кадра видео</string>
     <string name="photo_mode_hint">Чётче для мелкого текста, но медленнее.</string>
-    <string name="glasses_and_spotify">Очки и Spotify</string>
     <string name="link_state">Привязка: %1$s</string>
     <string name="glasses_online">Очки на связи (устройств: %1$d)</string>
     <string name="unlink">Отвязать очки</string>
@@ -139,12 +134,12 @@
     <string name="copy">Скопировать</string>
 
     <string name="err_permissions">Сначала дай разрешения: Bluetooth и микрофон</string>
-    <string name="err_signin_offline">Вход в ChatGPT: в браузере получилось, но само приложение не достучалось до auth.openai.com. Подробности в журнале ниже.</string>
+    <string name="err_signin_offline">Вход в ChatGPT: в браузере получилось, но само приложение не достучалось до auth.openai.com. Подробности: Настройки → Журнал.</string>
     <string name="err_signin">Вход в ChatGPT: %1$s</string>
     <string name="err_gemini_key">Сначала сохрани ключ Gemini</string>
     <string name="err_chatgpt">Сначала войди в ChatGPT</string>
     <string name="err_put_on">Сначала надень очки: запуск с дужки следит за тем Bluetooth-устройством, через которое сейчас идёт звук</string>
-    <string name="err_notifications">Для запуска с дужки нужен доступ к уведомлениям: кнопка под переключателем.</string>
+    <string name="err_notifications">Для запуска с дужки нужен доступ к уведомлениям: Настройки → Запуск с дужки.</string>
     <string name="err_standby">Не включилось ожидание жеста: %1$s</string>
     <string name="err_camera_gesture">Нет постоянного доступа к камере. Запусти разговор из приложения и выбери в Meta AI «Всегда разрешать».</string>
     <string name="err_camera_denied">Meta AI не дал доступ к камере очков</string>
@@ -180,4 +175,53 @@
     <string name="why_session">сессия с очками не открылась (%1$s)</string>
     <string name="why_photo">ошибка фото: %1$s</string>
     <string name="why_unknown">причина неизвестна</string>
+
+    <string name="voice_rex">Rex · Grok: уверенный, платный ключ</string>
+    <string name="voice_leo">Leo · Grok: солидный, платный ключ</string>
+    <string name="voice_sal">Sal · Grok: ровный, платный ключ</string>
+    <string name="voice_started">%1$s за %2$.1f с</string>
+    <string name="settings">Настройки</string>
+    <string name="back">Назад</string>
+    <string name="ready_title">Чем помочь?</string>
+    <string name="ready_hint">Нажми кнопку и говори</string>
+    <string name="standby_hint">Долгое нажатие на дужку или кнопка ниже</string>
+    <string name="group_sound">Звук</string>
+    <string name="group_answer">Голос ответа</string>
+    <string name="group_recognition">Речь</string>
+    <string name="group_server">Сервер</string>
+    <string name="group_battery">Батарея и камера</string>
+    <string name="group_app">Приложение</string>
+    <string name="glasses_title">Очки</string>
+    <string name="state_on">Включено</string>
+    <string name="state_off">Выключено</string>
+    <string name="not_set">Не указан</string>
+    <string name="glasses_not_linked">Не привязаны</string>
+    <string name="log_empty">Пока пусто</string>
+    <string name="battery_report">Отчёт о батарее очков</string>
+    <string name="preview_title">Послушать пример</string>
+
+    <string name="why_not_worn">очки не надеты</string>
+    <string name="why_folded">очки сложены</string>
+    <string name="why_power">батарея очков не тянет камеру, не хватает мощности</string>
+    <string name="why_low">очки почти разряжены</string>
+    <string name="why_hot">очки перегрелись</string>
+    <string name="why_health">очки отказали: батарея или температура</string>
+    <string name="why_update">очкам нужно обновление: открой на телефоне приложение BYO AI Glasses и нажми «Обновить в Meta AI»</string>
+    <string name="why_old_app">приложение слишком старое для очков, нужна новая версия</string>
+    <string name="update_app">Чтобы камера работала, очкам нужно обновить Device Access Toolkit.</string>
+    <string name="update_firmware">Прошивка очков слишком старая для этого приложения.</string>
+    <string name="update_open">Обновить в Meta AI</string>
+
+    <string name="update_to">Обновить до %1$s</string>
+    <string name="update_downloading">Скачиваю: %1$d%%</string>
+    <string name="update_installing">Устанавливаю…</string>
+    <string name="update_failed">Не обновилось: %1$s</string>
+    <string name="update_allow">Разреши приложению устанавливать обновления, вернись и нажми кнопку ещё раз.</string>
+    <string name="update_check">Проверить обновления</string>
+    <string name="update_none">У тебя последняя версия</string>
+    <string name="update_channel">Обновления</string>
+    <string name="updated_title">Обновлено до %1$s</string>
+    <string name="updated_text">Открой приложение один раз, чтобы снова работало долгое нажатие на дужку.</string>
+    <string name="diary">Дневник</string>
+    <string name="diary_hint">Вопросы, ответы и фото на твоём сервере</string>
 </resources>

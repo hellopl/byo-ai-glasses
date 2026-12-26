@@ -2,7 +2,12 @@
 // No dependencies, Node 20+. Settings: .env (see .env.example), access: by token (.token).
 import { SpeechStream } from './speech.mjs';
 import { DIR, PORT, HOST, MODEL, DEEP_MODEL, LANG, TZ, IDLE_RESET_MS, PHOTO_DIR, TOKEN, HA_BASE, HA_KEY, HA_ON, on, list, tokenFile } from './config.mjs';
+import { speak, toWav, startVoices, stopVoices, TTS_ON, RATE, sileroAlive, grokOn, grokUsage } from './voice.mjs';
+import { DEVICE_ON, startDevice, deviceEvents } from './home-device.mjs';
+import { startSay, waitForPhrase, claim } from './home-say.mjs';
+import * as diary from './diary.mjs';
 import http from 'node:http';
+import { once } from 'node:events';
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync, copyFileSync } from 'node:fs';
 import { createHash, timingSafeEqual } from 'node:crypto';
@@ -11,7 +16,13 @@ import path from 'node:path';
 const T = await import(`./prompts/${LANG}.mjs`);
 const WORKDIR = path.join(DIR, 'workdir');
 const TIMEOUT_MS = 90_000;
-const PROFILE = path.join(WORKDIR, 'profile.md');
+// The user's profile (Claude edits it on "remember…"). GLASSES_PROFILE can point to a file shared with other assistants.
+const PROFILE = process.env.GLASSES_PROFILE || path.join(WORKDIR, 'profile.md');
+// How Claude sees it: "./profile.md" inside the work folder, an absolute path outside it
+// (permission rules write absolute paths as "//abs/path").
+const PROFILE_REL = path.relative(WORKDIR, PROFILE);
+const PROFILE_SHOWN = PROFILE_REL.startsWith('..') || path.isAbsolute(PROFILE_REL) ? PROFILE : './' + PROFILE_REL;
+const PROFILE_RULE = PROFILE_SHOWN.startsWith('/') ? '/' + PROFILE_SHOWN : PROFILE_SHOWN;
 // Bridge for Home Assistant (Claude as an Assist agent): a separate port, only /ask and /tts, its own token.
 const HA_BRIDGE_PORT = on(process.env.HA_BRIDGE) ? Number(process.env.HA_BRIDGE_PORT || 8790) : 0;
 const HA_TOKEN = HA_BRIDGE_PORT ? tokenFile('.ha-token') : null;
@@ -89,7 +100,7 @@ const systemPrompt = () => [
   T.system,
   HA_ON && T.home,
   readIf(HOME_FILE),
-  '--- profile.md ---\n' + (readIf(PROFILE) || T.empty),
+  `--- ${PROFILE_SHOWN} ---\n` + (readIf(PROFILE) || T.empty),
 ].filter(Boolean).join('\n\n') + kbPrompt();
 
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
@@ -104,7 +115,7 @@ const claudeArgs = (model, system) => ['-p', '--input-format', 'stream-json', '-
   '--tools', 'WebSearch,WebFetch,Read,Edit' + (KB_READ.length ? ',Grep,Glob' : ''),
   ...(HA_ON ? ['--mcp-config', path.join(DIR, 'mcp.json'), '--settings', GUARD] : []),
   ...(HA_ON && haDenied.length ? ['--disallowedTools', ...haDenied] : []),
-  '--allowedTools', 'WebSearch', 'WebFetch', 'Read(./profile.md)', 'Edit(./profile.md)',
+  '--allowedTools', 'WebSearch', 'WebFetch', `Read(${PROFILE_RULE})`, `Edit(${PROFILE_RULE})`,
   ...(HA_ON ? haTools : []), ...KB_READ];
 
 // What Claude sees before each message: local time and the language of the conversation.
@@ -283,69 +294,7 @@ const bearer = (req) => (req.headers.authorization || '').replace(/^Bearer\s+/i,
 
 const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
 
-// ---- natural voice: Silero (local, silero/worker.py) or Google AI TTS (Gemini) in Home Assistant.
-// The app picks the voice; on an error the phone speaks by itself. ----
-// No "language": google_ai_tts returns 500 with it, and Gemini takes the language from the text.
-const TTS_ENGINE = process.env.GLASSES_TTS_ENGINE || 'tts.google_ai_tts';
-const TTS_ON = TTS_ENGINE !== 'off';
-const HA_TTS_ON = TTS_ON && HA_ON;
-// Voice id (Gemini ids come from HA: tts/engine/voices). Male by default, to match the phone's fallback voice.
-const TTS_VOICE = process.env.GLASSES_TTS_VOICE || 'eugene';
-const GEMINI_DEFAULT = 'charon';
-
-// Silero: a Python worker keeps the model in memory (~1–2 s per phrase). Without the venv and model there is no voice.
-const SILERO_DIR = path.join(DIR, 'silero');
-const SILERO_PY = path.join(SILERO_DIR, '.venv/bin/python');
-const SILERO_URL = 'http://127.0.0.1:8788';
-const SILERO_VOICES = new Set(['eugene', 'aidar', 'baya', 'kseniya', 'xenia']);
-let silero = null;
-async function sileroAlive() {
-  try { return (await fetch(SILERO_URL + '/health', { signal: AbortSignal.timeout(1500) })).ok; } catch { return false; }
-}
-async function startSilero() {
-  if (!TTS_ON || !existsSync(SILERO_PY)) return;
-  if (await sileroAlive()) { log('silero: already running'); return; }
-  silero = spawn(SILERO_PY, ['-I', path.join(SILERO_DIR, 'worker.py')], { stdio: ['ignore', 'pipe', 'pipe'] });
-  const out = (d) => String(d).split('\n').filter((l) => l && !/Warning|warn\(|NNPACK|symbols\[3:\]/.test(l)).forEach((l) => log(l));
-  silero.stdout.on('data', out); silero.stderr.on('data', out);
-  silero.on('exit', (code) => { log('silero exited', code); silero = null; setTimeout(startSilero, 5000); });
-}
-for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { silero?.kill(); process.exit(0); });
-async function sileroTts(text, speaker, timeoutMs = 30000) {
-  const r = await fetch(SILERO_URL + '/tts', {
-    method: 'POST', signal: AbortSignal.timeout(timeoutMs), headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ text, speaker }),
-  });
-  if (!r.ok) throw new Error(`silero HTTP ${r.status}`);
-  return Buffer.from(await r.arrayBuffer());
-}
-async function haTts(text, voice = GEMINI_DEFAULT, timeoutMs = 20000) {
-  const signal = AbortSignal.timeout(timeoutMs);
-  const authorization = `Bearer ${HA_KEY}`;
-  const r = await fetch(HA_BASE + '/api/tts_get_url', {
-    method: 'POST', signal, headers: { authorization, 'content-type': 'application/json' },
-    body: JSON.stringify({ engine_id: TTS_ENGINE, message: text, options: { voice } }),
-  });
-  if (!r.ok) throw new Error(`tts_get_url HTTP ${r.status}`);
-  const { path: audioPath } = await r.json();
-  if (!audioPath) throw new Error('tts_get_url: no path');
-  // HA generates the audio on the first request and caches it: repeating the phrase takes ~20 ms.
-  const a = await fetch(HA_BASE + audioPath, { signal, headers: { authorization } });
-  if (!a.ok) throw new Error(`tts audio HTTP ${a.status}`);
-  return Buffer.from(await a.arrayBuffer());
-}
-// The app's filler phrase, put into HA's cache in advance (a free key allows only 10 requests a day,
-// hence a single phrase; repeats from HA's cache are free).
-const TTS_WARM = [T.filler];
-function warmTts() {
-  if (!HA_TTS_ON || SILERO_VOICES.has(TTS_VOICE)) return;
-  (async () => {
-    for (const t of TTS_WARM) {
-      const t0 = Date.now();
-      await haTts(t).then((b) => log(`tts warm ${Date.now() - t0}ms ${b.length}b: ${t}`), (e) => log('tts warm error', e.message));
-    }
-  })();
-}
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { stopVoices(); process.exit(0); });
 
 const handler = async (req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -364,21 +313,43 @@ const handler = async (req, res) => {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     return res.end(readFileSync(path.join(DIR, 'battery.html')));
   }
+  if (req.method === 'GET' && url.pathname === '/diary') {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    return res.end(readFileSync(path.join(DIR, 'diary.html')));
+  }
   // Everything below needs the token. Files (the APK) are opened in a browser, so they accept it in the URL.
   const isFile = req.method === 'GET' && (url.pathname === '/apk' || url.pathname.startsWith('/files/'));
   const given = bearer(req) || (isFile ? url.searchParams.get('token') || '' : '');
   if (!fromHa && TOKEN && !same(given, TOKEN)) return json(res, 401, { error: 'unauthorized' });
   // Connection check from the app and the installer.
   if (req.method === 'GET' && url.pathname === '/check') {
-    return json(res, 200, { ok: true, claude: !!proc, model: MODEL, homeAssistant: HA_ON && haReady, silero: await sileroAlive() });
+    return json(res, 200, { ok: true, claude: !!proc, model: MODEL, homeAssistant: HA_ON && haReady, silero: await sileroAlive(), grok: grokOn ? grokUsage() : null });
   }
   if (req.method === 'GET' && url.pathname === '/battery.json') return json(res, 200, { events: readMetrics() });
+  // The home speaks in the glasses: see home-say.mjs.
+  if (DEVICE_ON && req.method === 'POST' && url.pathname === '/say/wait') {
+    const gone = new AbortController();
+    res.on('close', () => gone.abort());
+    return json(res, 200, await waitForPhrase(gone.signal));
+  }
+  if (DEVICE_ON && req.method === 'POST' && url.pathname === '/say/done') {
+    try { const { id, ok } = JSON.parse(await readBody(req, 1e4) || '{}'); return json(res, 200, { play: claim(id, ok) }); }
+    catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  if (req.method === 'GET' && url.pathname === '/diary.json') return json(res, 200, { entries: diary.read(TZ) });
+  if (req.method === 'GET' && url.pathname.startsWith('/diary/photo/')) {
+    const file = diary.photoFile(decodeURIComponent(url.pathname.slice(13)));
+    if (!file) return json(res, 404, { error: 'no photo' });
+    const type = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heic: 'image/heic' }[file.split('.').pop()];
+    res.writeHead(200, { 'content-type': type, 'cache-control': 'private, max-age=86400' }); return res.end(readFileSync(file));
+  }
   if (req.method === 'POST' && url.pathname === '/metrics') {
     try {
       const { events } = JSON.parse(await readBody(req, 2e6) || '{}');
       if (!Array.isArray(events)) return json(res, 400, { error: 'events required' });
       const ok = events.filter((e) => e && Number.isFinite(e.t) && typeof e.type === 'string');
       appendFileSync(METRICS, ok.map((e) => JSON.stringify({ ...e, rcv: Date.now() }) + '\n').join(''));
+      deviceEvents(ok);
       return json(res, 200, { ok: true, n: ok.length });
     } catch (e) {
       return json(res, 400, { error: e.message });
@@ -442,27 +413,40 @@ const handler = async (req, res) => {
       const ms = Date.now() - t0;
       if (answer) remember(q, answer);
       if (photo) photoNote(photo, text, answer);
+      if (answer) diary.write({ q: text.trim(), a: answer, photo, via: fromHa ? 'home' : undefined, deep: deep || undefined });
       log(`ask${deep ? ' DEEP' : ''} ${ms}ms${firstMs == null ? '' : ` (first ${firstMs}ms)`}${cut ? ' cut' : ''}${image ? ' +img' : ''}: ${text.slice(0, 80)} → ${answer.slice(0, 80)}`);
       if (stream === true) return res.end(JSON.stringify({ answer, ms, need_camera }) + '\n');
       return json(res, 200, { answer, ms, need_camera });
     }
     if (req.method === 'POST' && url.pathname === '/tts') {
-      const { text, voice } = JSON.parse(await readBody(req, 1e5) || '{}');
+      const { text, voice, lang, stream } = JSON.parse(await readBody(req, 1e5) || '{}');
       if (!text?.trim()) return json(res, 400, { error: 'text required' });
       if (!TTS_ON) return json(res, 503, { error: 'tts off' });
-      const v = /^[a-z]{3,20}$/.test(voice || '') ? voice : TTS_VOICE;
+      const phrase = text.trim().slice(0, 2000);
       const t0 = Date.now();
+      const stop = new AbortController(); // the phone hung up: do not make the rest
+      res.on('close', () => { if (!res.writableEnded) stop.abort(); });
       try {
-        const local = SILERO_VOICES.has(v);
-        if (!local && !HA_TTS_ON) return json(res, 503, { error: 'gemini tts off' });
-        // Silero speaks Russian only: let the phone's voice say the rest.
-        if (local && !/[а-яё]/i.test(text)) return json(res, 503, { error: 'this voice speaks Russian only' });
-        const audio = local ? await sileroTts(text.trim().slice(0, 2000), v) : await haTts(text.trim().slice(0, 2000), v);
-        log(`tts ${v} ${Date.now() - t0}ms ${audio.length}b: ${text.slice(0, 60)}`);
-        res.writeHead(200, { 'content-type': local ? 'audio/wav' : 'audio/mpeg', 'content-length': audio.length });
-        return res.end(audio);
+        const { engine, pcm, mp3 } = await speak(phrase, { voice, lang: typeof lang === 'string' ? lang : '', signal: stop.signal, whole: stream !== true });
+        const first = Date.now() - t0;
+        let bytes = 0;
+        if (pcm && stream === true) {
+          res.writeHead(200, { 'content-type': `audio/pcm;rate=${RATE}`, 'x-tts-engine': engine, 'cache-control': 'no-store' });
+          for await (const piece of pcm) { bytes += piece.length; if (!res.write(piece)) await once(res, 'drain', { signal: stop.signal }); }
+          res.end();
+        } else {
+          const audio = mp3 ?? await toWav(pcm);
+          bytes = audio.length;
+          res.writeHead(200, { 'content-type': mp3 ? 'audio/mpeg' : 'audio/wav', 'content-length': bytes, 'x-tts-engine': engine });
+          res.end(audio);
+        }
+        log(`tts ${engine} ${voice || ''} first ${first}ms, all ${Date.now() - t0}ms ${bytes}b: ${phrase.slice(0, 60)}`);
+        return;
       } catch (e) {
+        if (stop.signal.aborted) return log(`tts dropped by the phone after ${Date.now() - t0}ms`);
         log(`tts error ${Date.now() - t0}ms`, e.message);
+        // Mid-stream there is no way to report an error but to break the connection: the phone then says the phrase.
+        if (res.headersSent) return res.destroy();
         return json(res, 502, { error: e.message });
       }
     }
@@ -476,4 +460,4 @@ const handler = async (req, res) => {
   }
 };
 if (HA_BRIDGE_PORT) http.createServer(handler).listen(HA_BRIDGE_PORT, process.env.HA_BRIDGE_HOST || '127.0.0.1', () => log(`HA bridge :${HA_BRIDGE_PORT}`));
-http.createServer(handler).listen(PORT, HOST, async () => { log(`listening ${HOST}:${PORT}${TOKEN ? '' : ' (NO TOKEN)'}`); await loadHaTools(); startClaude(); startSilero(); warmTts(); });
+http.createServer(handler).listen(PORT, HOST, async () => { log(`listening ${HOST}:${PORT}${TOKEN ? '' : ' (NO TOKEN)'}`); await loadHaTools(); startClaude(); startVoices(log, T.filler); if (DEVICE_ON) startDevice(log, readMetrics()); startSay(log); });

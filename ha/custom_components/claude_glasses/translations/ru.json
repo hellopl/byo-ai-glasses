@@ -1,0 +1,1 @@
+{"config": {"step": {"user": {"title": "Claude Glasses", "description": "Агент Claude и голос Eugene через сервер ai-glasses (аддон Claude Code)."}}, "abort": {"already_configured": "Уже настроено"}}}

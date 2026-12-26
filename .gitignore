@@ -14,3 +14,8 @@ server/.env
 server/.env.*
 !server/.env.example
 server/local/
+server/silero/stress.txt
+ha/custom_components/claude_glasses/local.py
+*.bak*
+newer/
+screens/

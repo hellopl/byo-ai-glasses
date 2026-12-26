@@ -38,7 +38,7 @@ object ClaudeServer {
     if (token.isNotEmpty()) connection.setRequestProperty("Authorization", "Bearer $token")
   }
 
-  data class Info(val model: String, val naturalVoice: Boolean, val smartHome: Boolean)
+  data class Info(val model: String, val naturalVoice: Boolean, val grok: Boolean, val smartHome: Boolean)
 
   /** Connection check; throws on error. */
   suspend fun check(baseUrl: String): Info =
@@ -51,20 +51,28 @@ object ClaudeServer {
           val status = connection.responseCode
           if (status !in 200..299) throw ApiException(status, "HTTP $status")
           val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-          Info(json.optString("model"), json.optBoolean("silero"), json.optBoolean("homeAssistant"))
+          Info(
+              json.optString("model"),
+              json.optBoolean("silero"),
+              json.optJSONObject("grok") != null,
+              json.optBoolean("homeAssistant"),
+          )
         } finally {
           connection.disconnect()
         }
       }
 
   /**
-   * Natural voices through the server: Silero (local, free, unlimited) and the male Gemini TTS
-   * voices (a free key allows about 10 phrases a day).
+   * Natural voices through the server: Silero (local, free, Russian only), Grok (needs a paid xAI key
+   * on the server, otherwise Silero answers for it) and Gemini (a free key allows about 10 phrases a day).
    */
   val VOICES: List<Pair<String, Int>> =
       listOf(
           "eugene" to R.string.voice_eugene,
           "aidar" to R.string.voice_aidar,
+          "rex" to R.string.voice_rex,
+          "leo" to R.string.voice_leo,
+          "sal" to R.string.voice_sal,
           "charon" to R.string.voice_charon,
           "puck" to R.string.voice_puck,
           "achird" to R.string.voice_achird,
@@ -74,6 +82,15 @@ object ClaudeServer {
           "fenrir" to R.string.voice_fenrir,
       )
   const val DEFAULT_GEMINI_VOICE = "eugene"
+  private val SILERO_VOICES = setOf("eugene", "aidar")
+  private val GROK_VOICES = setOf("rex", "leo", "sal")
+
+  /** The voice speaks only Russian. */
+  fun russianOnly(voice: String) = voice.ifEmpty { DEFAULT_GEMINI_VOICE } in SILERO_VOICES
+
+  /** Every request counts against a small daily limit, so an answer must take as few as possible. */
+  fun scarce(voice: String) =
+      voice.ifEmpty { DEFAULT_GEMINI_VOICE }.let { it !in SILERO_VOICES && it !in GROK_VOICES }
 
   /** [needCamera]: Claude needs to see what is in front of the user — send a frame and ask again. */
   data class Reply(val answer: String, val needCamera: Boolean)
@@ -123,16 +140,57 @@ object ClaudeServer {
   }
 
   /**
-   * Natural voice: audio of the phrase (wav from Silero or mp3 from Gemini) through the server, waiting up to
-   * [timeoutMs]. Any error throws, and then the phone says the phrase.
+   * Natural voice: audio of the phrase through the server. [onAudio] gets it on a background thread
+   * as soon as it starts arriving; the function returns when all of it is here. [timeoutMs] limits
+   * the wait for the first sound and every pause after it. Any error throws, and then the phone
+   * says the phrase; a stream that broke off is marked as incomplete.
    */
-  suspend fun tts(baseUrl: String, text: String, voice: String, timeoutMs: Int): ByteArray {
-    val body = JSONObject().put("text", text).put("voice", voice).toString().toByteArray(Charsets.UTF_8)
+  suspend fun tts(
+      baseUrl: String,
+      text: String,
+      voice: String,
+      language: String,
+      timeoutMs: Int,
+      stream: Boolean,
+      onAudio: (LiveAudio) -> Unit,
+  ) {
+    val body =
+        JSONObject().put("text", text).put("voice", voice).put("lang", language).put("stream", stream)
     // The server stays silent until the audio is ready, so the read timeout is the generation timeout.
-    return send(baseUrl.trimEnd('/') + "/tts", body, minOf(3000, timeoutMs), timeoutMs) {
-      it.body!!.bytes()
+    send(
+        baseUrl.trimEnd('/') + "/tts",
+        body.toString().toByteArray(Charsets.UTF_8),
+        minOf(3000, timeoutMs),
+        timeoutMs,
+    ) { response ->
+      val engine = response.header("x-tts-engine").orEmpty()
+      val rate = PCM.find(response.header("content-type").orEmpty())?.groupValues?.get(1)?.toInt()
+      if (rate == null) {
+        onAudio(LiveAudio.Whole(response.body!!.bytes(), engine))
+      } else {
+        val audio = LiveAudio.Stream(rate, engine)
+        var whole = false
+        try {
+          val input = response.body!!.byteStream()
+          val buffer = ByteArray(4800) // 100 ms
+          var announced = false
+          while (true) {
+            val n = input.read(buffer)
+            if (n < 0) break
+            audio.write(buffer, n)
+            if (!announced) onAudio(audio)
+            announced = true
+          }
+          if (!announced) throw IOException("no audio")
+          whole = true
+        } finally {
+          audio.end(whole)
+        }
+      }
     }
   }
+
+  private val PCM = Regex("""^audio/pcm;\s*rate=(\d+)""")
 
   // Every request on a new connection: a reused one may be dead, and a question must not be sent twice.
   private val http: OkHttpClient by lazy {
@@ -201,6 +259,24 @@ object ClaudeServer {
     val text = response.body?.string().orEmpty()
     val detail = runCatching { JSONObject(text).optString("error") }.getOrDefault("").ifEmpty { text.take(200) }
     return "HTTP ${response.code}: $detail"
+  }
+
+  /** Something the home wants said in the glasses. */
+  data class HomePhrase(val id: String, val text: String)
+
+  /** Waits up to a minute for a phrase from the home; null: none came, ask again. */
+  suspend fun nextPhrase(baseUrl: String): HomePhrase? =
+      send(baseUrl.trimEnd('/') + "/say/wait", "{}".toByteArray(), 5000, 70_000) { response ->
+        val json = JSONObject(response.body!!.string())
+        if (json.has("text")) HomePhrase(json.getString("id"), json.getString("text")) else null
+      }
+
+  /** Tells the server whether the phone can say it. True: it is still wanted, say it now. */
+  suspend fun claimPhrase(baseUrl: String, id: String, ok: Boolean): Boolean {
+    val body = JSONObject().put("id", id).put("ok", ok).toString().toByteArray(Charsets.UTF_8)
+    return send(baseUrl.trimEnd('/') + "/say/done", body, 3000, 5000) { response ->
+      JSONObject(response.body!!.string()).optBoolean("play")
+    }
   }
 
   suspend fun reset(baseUrl: String) =

@@ -27,6 +27,8 @@ android {
     versionCode = maxOf(buildNumber, 1)
     versionName = tag.ifEmpty { "0.1.$buildNumber" }
 
+    testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
     // Meta Wearables Device Access Toolkit. With Developer Mode switched on in the Meta AI app the
     // SDK skips attestation, so both values stay "0". A published build needs the real values from
     // the Wearables Developer Center.
@@ -86,4 +88,11 @@ dependencies {
   implementation(libs.okhttp)
   implementation(libs.mwdat.core)
   implementation(libs.mwdat.camera)
+
+  androidTestImplementation(platform(libs.androidx.compose.bom))
+  androidTestImplementation(libs.androidx.compose.ui.test)
+  androidTestImplementation(libs.mwdat.mockdevice)
+  androidTestImplementation(libs.androidx.test.runner)
+  androidTestImplementation(libs.androidx.test.junit)
+  debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

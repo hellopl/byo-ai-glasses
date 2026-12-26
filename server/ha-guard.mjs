@@ -20,6 +20,9 @@ const args = input.tool_input || {};
 const cwd = input.cwd || process.cwd();
 const norm = (s) => String(s ?? '').toLowerCase().replace(/ё/g, 'е').trim();
 const list = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]).map(norm);
+// Switches that are harmless to toggle without a "yes", comma-separated: "christmas tree, garland".
+// Protected words above still win.
+const SAFE_NAMES = (process.env.GLASSES_SAFE || '').split(',').map(norm).filter(Boolean);
 
 function log(msg) {
   try { appendFileSync(join(cwd, 'ha-guard.log'), `${new Date().toISOString()} ${msg}\n`); } catch {}
@@ -56,6 +59,7 @@ async function isProtected() {
   const safeDomainsOnly = domains.length > 0 && domains.every((d) => SAFE_DOMAINS.has(d));
   if (!name) return safeDomainsOnly ? null : 'a group action on more than lights and media';
   if (PROTECTED_RE.test(name)) return name;
+  if (SAFE_NAMES.some((s) => name.includes(s))) return null;
   let found = [];
   try {
     found = (await liveEntities()).filter((e) => e.name === name || e.name.split(', ').includes(name));

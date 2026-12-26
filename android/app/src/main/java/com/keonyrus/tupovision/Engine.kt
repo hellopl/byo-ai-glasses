@@ -9,6 +9,11 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
+import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.os.PowerManager
 import android.os.SystemClock
 import android.speech.SpeechRecognizer
 import android.util.Log
@@ -34,7 +39,9 @@ import com.meta.wearable.dat.core.types.PermissionStatus
 import com.meta.wearable.dat.core.types.RegistrationState
 import com.meta.wearable.dat.core.types.ChargingState
 import com.meta.wearable.dat.core.types.Device
+import com.meta.wearable.dat.core.types.DeviceCompatibility
 import com.meta.wearable.dat.core.types.DeviceIdentifier
+import com.meta.wearable.dat.core.types.DonState
 import java.nio.ByteBuffer
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -96,6 +103,8 @@ data class UiState(
     val latencyMs: Long? = null,
     /** A2DP debug line: "A2DP in 240 ms · microphone in 600 ms". */
     val routeDebug: String = "",
+    /** What voiced the last answer and how soon: "silero, 0.9 s". Empty: the phone. */
+    val voiceDebug: String = "",
     val frame: Bitmap? = null,
     val error: String? = null,
     val model: String = DEFAULT_MODEL,
@@ -106,6 +115,12 @@ data class UiState(
     /** Glasses battery in percent from the SDK; null until the glasses report it. */
     val glassesBattery: Int? = null,
     val glassesCharging: Boolean = false,
+    /** Set when the glasses refuse to work until something is updated in Meta AI. */
+    val glassesUpdate: GlassesUpdate? = null,
+    /** A newer version of this app is out. */
+    val appUpdate: AppUpdate? = null,
+    /** The user asked for a check: "checking", "up to date"; empty otherwise. */
+    val updateStatus: String = "",
     /** Text-to-speech engine package; empty means the phone's default. */
     val ttsEngine: String = "",
     /** Voice name in that engine; empty means the engine's default for the language. */
@@ -128,7 +143,7 @@ data class UiState(
     val continuePhrase: Boolean = true,
     /** Claude: open the glasses session only for a photo, not for the whole conversation. */
     val sessionOnDemand: Boolean = true,
-    /** Claude: answers voiced through the server (Silero or Gemini TTS); the phone voice on any failure. */
+    /** Claude: answers voiced through the server (Silero, Grok or Gemini TTS); the phone voice on any failure. */
     val liveVoice: Boolean = true,
     /** Server voice id (see [ClaudeServer.VOICES]). */
     val geminiVoice: String = ClaudeServer.DEFAULT_GEMINI_VOICE,
@@ -158,6 +173,12 @@ object Engine {
   private const val META_AI_PACKAGE = "com.facebook.stella"
   private const val MAX_HISTORY = 6
   private const val MAX_LOG = 200
+  private const val HOME_RETRY_MS = 5000L // the server does not answer: how soon to ask again
+  private const val HOME_RETRY_MAX_MS = 5 * 60_000L
+  private const val HOME_VOICE_MS = 7000 // the server drops a phrase after 12 s
+  private const val HOME_AWAKE_MS = 60_000L
+  private const val HOME_LEAD_MS = 400
+  private const val UPDATE_CHECK_MS = 30 * 60_000L
   private const val PHOTO_TIMEOUT_MS = 3000L
   private const val STREAM_WAIT_MS = 10_000L
   private const val FILLER_AFTER_MS = 3500L
@@ -166,12 +187,16 @@ object Engine {
   private const val CONTINUE_TEXT_MS = 10_000L // and for the end of what they add
   private const val CONTINUE_MAX = 4
   private const val PRESS_GRACE_MS = 1500L // a press this soon after an answer was meant for the answer
-  private const val AUTO_STOP_MS = 20_000L
+  private const val AUTO_STOP_MS = 20_000L // silence before the first question
+  // Silence after an answer. Listening costs the glasses ~0.8 %/min over just wearing them (metrics of
+  // 9–12.12); the cost: about one follow-up in seven comes too late and needs a new press.
+  private const val AUTO_STOP_AFTER_ANSWER_MS = 10_000L
   private const val CAMERA_WAIT_MS = 6000L // camera start and the first frame
   private const val CAMERA_SETTLE_MS = 600L // a couple of frames for the exposure to settle
   private const val PHOTO_ON_DEMAND_MS = 8000L // standalone photo: start, capture, transfer
   private const val SESSION_WAIT_MS = 6000L // on-demand session: opened for a photo
   private const val LINK_WAIT_MS = 5000L // the glasses link dropped: wait for it to come back
+  private const val CHARGING_SETTLE_MS = 10_000L // a charging change shorter than this is a top-up pulse
   // Natural voice: the first phrase cannot take longer or there is silence; the rest is prepared
   // while the first one plays. If one part is missing, the phone says it and the next is natural again.
   private const val LIVE_FIRST_MS = 10_000
@@ -182,7 +207,6 @@ object Engine {
   private const val MIC_RETRIES = 2
   private const val MIC_WAIT_MS = 3000L // the glasses are reconnecting: wait for their mic
   private const val RECLAIM_PAUSE_MS = 8000L // between attempts to get the glasses' mic back
-  private val SILERO_VOICES = setOf("eugene", "aidar")
   // Direct requests only, otherwise Claude asks for the camera ("look in the calendar" is not one).
   private val CAMERA_WORDS =
       listOf(
@@ -242,7 +266,7 @@ object Engine {
   private val photoSessionJobs = ArrayList<Job>()
   // Natural voice (through the server).
   private var livePlayer: LivePlayer? = null
-  private val liveCache = HashMap<String, ByteArray>()
+  private val liveCache = HashMap<String, LiveAudio>()
   // Microphone refusals during the conversation and why it ended (for metrics).
   private var micRetries = 0
   private var endReason = ""
@@ -252,6 +276,8 @@ object Engine {
   private var listenEpoch = 0
   // Why the last photo failed (for the answer and metrics).
   private var cameraWhy = ""
+  /** SDK code of that failure; empty when there was none. */
+  private var cameraCode = ""
   // Grows on every speech stop: a phrase in progress sees it was interrupted and skips the fallback voice.
   private var speechGen = 0
   private var callAudio = false
@@ -271,6 +297,7 @@ object Engine {
   fun attach(application: Application) {
     app = application
     val prefs = prefs()
+    keepBuiltInServer(prefs)
     ClaudeServer.token = SecureStore.get(app, SERVER_TOKEN).orEmpty()
     update {
       it.copy(
@@ -331,6 +358,7 @@ object Engine {
     if (granted) ensureWearables()
     refreshVoices()
     restoreStandby()
+    checkForUpdate()
     // The service has no microphone (started from the background), but now the app is on screen.
     if (serviceStarted && KeepAliveService.micDenied) {
       runCatching { KeepAliveService.start(app) }
@@ -386,6 +414,12 @@ object Engine {
   // Glasses-to-phone link as reported by the SDK (CONNECTED, DISCONNECTED…); empty until known.
   private var linkState = ""
   private var lastBattery: Int? = null
+  private var lastDevice: Device? = null
+  // In the case "charging" blinks on and off for a second or two, many times an hour (top-up pulses).
+  // The metrics take the state that has held for CHARGING_SETTLE_MS; the screen shows the raw one.
+  private var rawCharging: ChargingState? = null
+  private var stableCharging: ChargingState? = null
+  private var chargingSettle: Job? = null
   private var talkStartedAt = 0L
   private var talkBattery: Int? = null
   private var talkQuestions = 0
@@ -398,18 +432,48 @@ object Engine {
     deviceWatchers[id] = scope.launch { flow.collect { onDeviceState(it) } }
   }
 
-  /** Records a line when the battery percent or the glasses' state changes. */
+  private fun levelOf(device: Device): Int? =
+      device.batteryLevel.takeIf {
+        it in 1..100 || (it == 0 && device.chargingState != ChargingState.UNKNOWN)
+      }
+
+  /** Shows the glasses' state at once; a change of the charging state alone is recorded once it holds. */
   private fun onDeviceState(device: Device) {
-    val level =
-        device.batteryLevel.takeIf {
-          it in 1..100 || (it == 0 && device.chargingState != ChargingState.UNKNOWN)
-        }
-    val charging = device.chargingState == ChargingState.CHARGING
-    update { it.copy(glassesBattery = level ?: it.glassesBattery, glassesCharging = charging) }
-    val key =
-        listOf(level, device.chargingState, device.donState, device.hingeState, device.thermalLevel, device.linkState)
-            .joinToString()
+    val level = levelOf(device)
+    val charging = device.chargingState
+    update {
+      it.copy(glassesBattery = level ?: it.glassesBattery, glassesCharging = charging == ChargingState.CHARGING)
+    }
     linkState = device.linkState.name
+    lastDevice = device
+    val oldFirmware = device.compatibility == DeviceCompatibility.DEVICE_UPDATE_REQUIRED
+    if (oldFirmware) update { it.copy(glassesUpdate = GlassesUpdate.FIRMWARE) }
+    else if (_state.value.glassesUpdate == GlassesUpdate.FIRMWARE) update { it.copy(glassesUpdate = null) }
+    if (charging != rawCharging) {
+      rawCharging = charging
+      chargingSettle?.cancel()
+      chargingSettle = null
+      if (stableCharging == null) {
+        stableCharging = charging
+      } else if (charging != stableCharging) {
+        chargingSettle =
+            scope.launch {
+              delay(CHARGING_SETTLE_MS)
+              stableCharging = charging
+              lastDevice?.let { recordState(it) }
+            }
+      }
+    }
+    recordState(device)
+    listenToHome()
+  }
+
+  /** Records a line when the battery percent or the glasses' state changes. */
+  private fun recordState(device: Device) {
+    val level = levelOf(device)
+    val key =
+        listOf(level, stableCharging, device.donState, device.hingeState, device.thermalLevel, device.linkState)
+            .joinToString()
     if (key == lastDeviceState) return
     lastDeviceState = key
     if (level != null) lastBattery = level
@@ -417,7 +481,7 @@ object Engine {
         "state",
         mapOf(
             "battery" to level,
-            "charging" to device.chargingState.name,
+            "charging" to stableCharging?.name,
             "don" to device.donState.name,
             "hinge" to device.hingeState.name,
             "thermal" to device.thermalLevel.name,
@@ -436,6 +500,7 @@ object Engine {
             "glassesMic" to s.glassesMic,
             "sessionOnDemand" to s.sessionOnDemand,
             "liveVoice" to s.liveVoice,
+            "glasses" to lastDevice?.deviceType?.name,
         )
     runCatching { Metrics.record(app, type, fields + context) }
         .onFailure { log("Metrics: ${it.message}") }
@@ -452,6 +517,7 @@ object Engine {
   fun gestureMetric(step: String, detail: String) = metric("gesture", mapOf("step" to step, "detail" to detail))
 
   private fun talkStarted() {
+    ConversationWakeLock.acquire(app)
     talkStartedAt = SystemClock.elapsedRealtime()
     talkBattery = lastBattery
     talkQuestions = 0
@@ -561,6 +627,35 @@ object Engine {
 
   fun unregister(activity: Activity) {
     if (wearablesReady) Wearables.startUnregistration(activity)
+  }
+
+  /** Opens the page of Meta AI where the glasses get the update they ask for. */
+  fun updateGlasses(activity: Activity) {
+    val opened =
+        when (_state.value.glassesUpdate ?: return) {
+          GlassesUpdate.APP -> Wearables.openDATGlassesAppUpdate(activity)
+          GlassesUpdate.FIRMWARE -> Wearables.openFirmwareUpdate(activity)
+        }
+    opened.onFailure { error, _ -> fail(text(R.string.err_glasses, error.description)) }
+  }
+
+  /**
+   * An error from the glasses: into the log and the metrics, and as the reason why there is no photo.
+   * The first final one stays the reason: what follows it (the session closing) is a consequence.
+   */
+  private fun glassesError(where: String, code: String, description: String) {
+    log("Glasses, $where: $code ($description)")
+    if (GlassesErrors.harmless(code)) return
+    metric("glasses_error", mapOf("where" to where, "code" to code, "battery" to lastBattery, "link" to linkState))
+    if (code == "DAT_APP_ON_THE_GLASSES_UPDATE_REQUIRED") update { it.copy(glassesUpdate = GlassesUpdate.APP) }
+    if (GlassesErrors.final(cameraCode)) return
+    cameraCode = code
+    cameraWhy = GlassesErrors.reason(code)?.let { spoken(it) } ?: description
+  }
+
+  /** The glasses accepted a session: whatever they wanted updated is done. */
+  private fun sessionAccepted() {
+    if (_state.value.glassesUpdate == GlassesUpdate.APP) update { it.copy(glassesUpdate = null) }
   }
 
   // ---- ChatGPT ----
@@ -733,6 +828,70 @@ object Engine {
   }
 
   /** Accepts an address or the installer's connection string: "http://address:8787#token". */
+  /**
+   * An address built into the app is saved on the phone at the first start, so that a later build
+   * without one (they are public) goes on working.
+   */
+  private fun keepBuiltInServer(prefs: SharedPreferences) {
+    if (prefs.contains("server_url") || ClaudeServer.DEFAULT_URL.isEmpty()) return
+    prefs.edit().putString("server_url", ClaudeServer.DEFAULT_URL).apply()
+  }
+
+  // ---- updates of the app ----
+
+  private var updateCheckedAt = 0L
+  private var updateJob: Job? = null
+
+  /** Looks for a newer version when the app comes to the screen, at most every [UPDATE_CHECK_MS]. */
+  fun checkForUpdate(asked: Boolean = false) {
+    if (updateJob?.isActive == true) return
+    val now = SystemClock.elapsedRealtime()
+    if (!asked && updateCheckedAt != 0L && now - updateCheckedAt < UPDATE_CHECK_MS) return
+    updateCheckedAt = now
+    if (asked) update { it.copy(updateStatus = text(R.string.server_checking)) }
+    updateJob =
+        scope.launch {
+          val found = Updates.find(_state.value.serverUrl, versionName())
+          if (found != null) log("Version ${found.version} is out")
+          val status = if (asked && found == null) text(R.string.update_none) else ""
+          update { it.copy(appUpdate = found, updateStatus = status) }
+        }
+  }
+
+  /** Downloads and installs the newer version. Android closes the app when it replaces it. */
+  fun installUpdate(activity: Activity) {
+    val wanted = _state.value.appUpdate ?: return
+    if (_state.value.running || updateJob?.isActive == true) return
+    if (!Updates.allowed(app)) {
+      update { it.copy(appUpdate = wanted.copy(error = text(R.string.update_allow))) }
+      Updates.askPermission(activity)
+      return
+    }
+    updateJob =
+        scope.launch {
+          fun show(progress: Int) = update { it.copy(appUpdate = wanted.copy(progress = progress)) }
+          try {
+            show(0)
+            val file = Updates.download(app, wanted, ::show)
+            log("Version ${wanted.version} downloaded, installing")
+            Updates.install(app, file)
+          } catch (e: CancellationException) {
+            throw e
+          } catch (e: Exception) {
+            updateFailed(e.message ?: e.javaClass.simpleName)
+          }
+        }
+  }
+
+  /** [why] is empty when the user declined. */
+  fun updateFailed(why: String) {
+    if (why.isNotEmpty()) log("Update failed: $why")
+    update {
+      val error = if (why.isEmpty()) "" else text(R.string.update_failed, why)
+      it.copy(appUpdate = it.appUpdate?.copy(progress = null, error = error))
+    }
+  }
+
   fun setServerUrl(value: String) {
     var url = value.trim()
     val hash = url.indexOf('#')
@@ -765,6 +924,7 @@ object Engine {
                 listOfNotNull(
                     text(R.string.server_model, info.model),
                     if (info.naturalVoice) text(R.string.server_voice) else null,
+                    if (info.grok) "Grok TTS" else null,
                     if (info.smartHome) text(R.string.server_home) else null,
                 )
             text(R.string.server_ok, parts.joinToString())
@@ -832,6 +992,7 @@ object Engine {
         serviceStarted = false
       }
       log("Standby off")
+      listenToHome()
       return
     }
     if (!wearablesReady) {
@@ -862,6 +1023,96 @@ object Engine {
     AudioRouter.glassesName = glasses
     update { it.copy(standby = true, standbyAudio = glasses) }
     log("Standby on, watching ${_state.value.triggerPackage.trim()} while music goes to $glasses")
+    listenToHome()
+  }
+
+  // ---- the home speaks in the glasses ----
+
+  private var homeJob: Job? = null
+  private var homeSpeaks = false
+
+  /**
+   * While standby is on and the glasses are worn, a request to the server stays open: Home Assistant
+   * may want something said ("the laundry is done"). Not worn: no requests, no battery spent.
+   */
+  private fun listenToHome() {
+    val s = _state.value
+    val worn = lastDevice?.donState == DonState.DONNED && linkState == "CONNECTED"
+    if (!s.standby || !worn || !claudeActive() || s.serverUrl.isBlank()) {
+      homeJob?.cancel()
+      homeJob = null
+      return
+    }
+    if (homeJob?.isActive == true) return
+    homeJob =
+        scope.launch {
+          var pause = HOME_RETRY_MS
+          while (true) {
+            if (_state.value.running) {
+              delay(1000)
+              continue
+            }
+            try {
+              val phrase = ClaudeServer.nextPhrase(_state.value.serverUrl)
+              pause = HOME_RETRY_MS
+              // In a job of its own: a flicker of the link ends the waiting, not the phrase.
+              if (phrase != null) scope.launch { sayFromHome(phrase) }.join()
+            } catch (e: CancellationException) {
+              throw e
+            } catch (e: Exception) {
+              if (e is ApiException && e.status == 404) return@launch // an older server, or no home
+              delay(pause)
+              pause = minOf(pause * 2, HOME_RETRY_MAX_MS)
+            }
+          }
+        }
+  }
+
+  /** Never over a conversation and never through the phone's loudspeaker. */
+  private suspend fun sayFromHome(phrase: ClaudeServer.HomePhrase) {
+    val lock =
+        app.getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TupoVision::Home")
+    lock.acquire(HOME_AWAKE_MS)
+    val startedAt = SystemClock.elapsedRealtime()
+    try {
+      val output = AudioRouter.glassesOutput(app)
+      val audio =
+          if (output == null || _state.value.running || !voiceFitsLanguage()) null
+          else fetchLive(phrase.text, HOME_VOICE_MS)
+      val wanted =
+          runCatching { ClaudeServer.claimPhrase(_state.value.serverUrl, phrase.id, audio != null) }
+              .onFailure { if (it is CancellationException) throw it }
+              .getOrDefault(false)
+      val ok = wanted && audio != null && !_state.value.running && sayOver(audio, output)
+      log("Home: ${if (ok) "said" else "not said"}: ${phrase.text}")
+      val ms = SystemClock.elapsedRealtime() - startedAt
+      metric("home_phrase", mapOf("ok" to ok, "ms" to ms, "output" to (output != null), "voice" to audio?.engine))
+    } finally {
+      if (lock.isHeld) lock.release()
+    }
+  }
+
+  /** Plays while other sound gets quieter for a moment. */
+  private suspend fun sayOver(audio: LiveAudio, output: AudioDeviceInfo?): Boolean {
+    val manager = app.getSystemService(AudioManager::class.java)
+    val attributes =
+        AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
+    val focus =
+        AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+            .setAudioAttributes(attributes)
+            .build()
+    manager.requestAudioFocus(focus)
+    homeSpeaks = true
+    try {
+      return player().play((audio as? LiveAudio.Whole)?.after(HOME_LEAD_MS) ?: audio, false, output)
+    } finally {
+      homeSpeaks = false
+      manager.abandonAudioFocusRequest(focus)
+    }
   }
 
   /** Called when the standby gesture arrives from the glasses. */
@@ -962,6 +1213,7 @@ object Engine {
       fail(text(R.string.err_permissions))
       return
     }
+    if (homeSpeaks) stopSpeech()
     update { it.copy(running = true, phase = Phase.CONNECTING, error = null) }
     talkStarted()
     scope.launch {
@@ -1024,8 +1276,11 @@ object Engine {
               sessionJobs +=
                   scope.launch {
                     created.errors.collect { error ->
-                      log("Session error: ${error.description}")
-                      update { it.copy(error = text(R.string.err_glasses, error.description)) }
+                      glassesError("session", error.name, error.description)
+                      if (!GlassesErrors.harmless(error.name)) {
+                        val why = GlassesErrors.reason(error.name)?.let { text(it) } ?: error.description
+                        update { it.copy(error = text(R.string.err_glasses, why)) }
+                      }
                     }
                   }
               created.start()
@@ -1042,6 +1297,7 @@ object Engine {
     when (value) {
       DeviceSessionState.STARTED -> {
         sessionStarted = true
+        sessionAccepted()
         // Claude: start without the camera to save battery; the camera is on demand.
         if (camera == null && !claudeActive()) attachCamera(current) else resumeIfReady()
       }
@@ -1075,7 +1331,7 @@ object Engine {
               sessionJobs +=
                   scope.launch {
                     video.errorStream.collect { error ->
-                      log("Video stream error: ${error.description}")
+                      glassesError("video", error.name, error.description)
                     }
                   }
               video.start().onFailure { error, _ ->
@@ -1137,21 +1393,55 @@ object Engine {
   private suspend fun frameOnDemand(): ByteArray? {
     val startedAt = SystemClock.elapsedRealtime()
     cameraWhy = ""
+    cameraCode = ""
     var frame = takeFrame()
-    if (frame == null && _state.value.running && linkDown()) {
+    if (frame == null && _state.value.running && linkDown() && !GlassesErrors.final(cameraCode)) {
       // The link dropped during the capture: if it comes back, try once more.
       if (awaitLink()) frame = takeFrame()
     }
-    if (frame == null && linkDown()) cameraWhy = spoken(R.string.why_link)
+    if (frame == null && linkDown() && !GlassesErrors.final(cameraCode)) cameraWhy = spoken(R.string.why_link)
     val ms = SystemClock.elapsedRealtime() - startedAt
     if (frame != null) talkPhotos += 1
     log(if (frame != null) "Frame ready in $ms ms" else "No frame from the camera ($ms ms): $cameraWhy")
     metric(
         "camera",
-        mapOf("ok" to (frame != null), "ms" to ms, "why" to cameraWhy, "link" to linkState, "battery" to lastBattery),
+        mapOf(
+            "ok" to (frame != null),
+            "ms" to ms,
+            "why" to cameraWhy,
+            "code" to cameraCode,
+            "link" to linkState,
+            "battery" to lastBattery,
+        ),
     )
     return frame
   }
+
+  /** For the tests with simulated glasses: one photo as in a conversation, and the code if it failed. */
+  internal suspend fun photoForTest(): Pair<ByteArray?, String> {
+    update { it.copy(running = true) }
+    try {
+      return frameOnDemand() to cameraCode
+    } finally {
+      session?.let { closePhotoSession(it) }
+      update { it.copy(running = false, sessionState = "—") }
+    }
+  }
+
+  /** Runs [block] for up to [ms], but gives up as soon as the glasses report a final error. */
+  private suspend fun <T : Any> whileThereIsHope(ms: Long, block: suspend () -> T?): T? =
+      withTimeoutOrNull(ms) {
+        coroutineScope {
+          val work = async { block() }
+          while (work.isActive && !GlassesErrors.final(cameraCode)) delay(50)
+          if (work.isActive) {
+            work.cancel()
+            null
+          } else {
+            work.await()
+          }
+        }
+      }
 
   private fun linkDown() = linkState.isNotEmpty() && linkState != "CONNECTED"
 
@@ -1169,13 +1459,13 @@ object Engine {
     // not be closed after each photo: the glasses link may then drop and never come back.
     val current = session ?: openPhotoSession() ?: return null
     try {
-      var frame = withTimeoutOrNull(PHOTO_ON_DEMAND_MS) { standalonePhoto(current) }
+      var frame = whileThereIsHope(PHOTO_ON_DEMAND_MS) { standalonePhoto(current) }
       cameraOff()
       if (frame == null && cameraWhy.isEmpty()) cameraWhy = spoken(R.string.why_silent)
-      // Video is heavier on the glasses: do not try it without a link.
-      if (frame == null && !linkDown()) {
+      // Video is heavier on the glasses: do not try it without a link or after a refusal.
+      if (frame == null && !linkDown() && !GlassesErrors.final(cameraCode)) {
         log("Standalone photo failed, trying a short video burst")
-        frame = withTimeoutOrNull(CAMERA_WAIT_MS) { videoBurstFrame(current) }
+        frame = whileThereIsHope(CAMERA_WAIT_MS) { videoBurstFrame(current) }
       }
       return frame
     } finally {
@@ -1188,7 +1478,7 @@ object Engine {
     for (attempt in 1..2) {
       if (!awaitLink()) return null
       tryOpenPhotoSession()?.let { return it }
-      if (!_state.value.running) return null
+      if (!_state.value.running || GlassesErrors.final(cameraCode)) return null
       if (attempt == 1) delay(500)
     }
     return null
@@ -1202,8 +1492,7 @@ object Engine {
         .fold(
             onSuccess = { created = it },
             onFailure = { error, _ ->
-              cameraWhy = error.description
-              log("No glasses session for the photo: ${error.description}")
+              glassesError("photo session", error.name, error.description)
             },
         )
     val opened = created ?: return null
@@ -1212,8 +1501,7 @@ object Engine {
     photoSessionJobs +=
         scope.launch {
           opened.errors.collect {
-            cameraWhy = it.description
-            log("Session error: ${it.description}")
+            glassesError("photo session", it.name, it.description)
           }
         }
     // The glasses closed the session: the conversation goes on, the next photo opens a new one.
@@ -1235,10 +1523,12 @@ object Engine {
         }
     if (state != DeviceSessionState.STARTED || session !== opened || !_state.value.running) {
       log("The glasses session for the photo did not start (${state ?: "timeout"})")
+      delay(200) // the reason may come right after the state
       if (cameraWhy.isEmpty()) cameraWhy = spoken(R.string.why_session, "${state ?: "timeout"}")
       closePhotoSession(opened)
       return null
     }
+    sessionAccepted()
     log("Session for the photo in ${SystemClock.elapsedRealtime() - startedAt} ms")
     update { it.copy(sessionState = "photo") }
     return opened
@@ -1259,8 +1549,7 @@ object Engine {
         .fold(
             onSuccess = { added = it },
             onFailure = { error, _ ->
-              cameraWhy = error.description
-              log("Camera unavailable: ${error.description}")
+              glassesError("camera", error.name, error.description)
             },
         )
     camera = added
@@ -1278,8 +1567,7 @@ object Engine {
     cameraJobs +=
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
           photo.errors.collect { error ->
-            log("Photo error: $error")
-            cameraWhy = spoken(R.string.why_photo, "$error")
+            glassesError("photo", error?.name ?: return@collect, spoken(R.string.why_photo, "$error"))
             result.complete(null)
           }
         }
@@ -1297,6 +1585,8 @@ object Engine {
     cameraJobs +=
         scope.launch(Dispatchers.Default) { video.videoStream.collect { frame -> Frames.offer(frame) } }
     cameraJobs += scope.launch { video.state.collect { if (it == StreamState.STREAMING) streaming = true } }
+    cameraJobs +=
+        scope.launch { video.errorStream.collect { glassesError("video", it.name, it.description) } }
     video.start().onFailure { error, _ -> log("Video stream did not start: ${error.description}") }
     while (!streaming) delay(50)
     delay(CAMERA_SETTLE_MS)
@@ -1323,6 +1613,7 @@ object Engine {
 
   private fun shutdown() {
     talkEnded()
+    ConversationWakeLock.release()
     voiceActive = false
     endTurnState()
     autoStopJob?.cancel()
@@ -1427,7 +1718,10 @@ object Engine {
     }
   }
 
-  /** Claude: ends the conversation when nobody speaks for [AUTO_STOP_MS] and no answer is pending. */
+  /**
+   * Claude: ends the conversation when nobody speaks for [AUTO_STOP_MS] before the first question or
+   * [AUTO_STOP_AFTER_ANSWER_MS] after an answer, and no answer is pending.
+   */
   private fun startAutoStop() {
     autoStopJob?.cancel()
     lastActivityAt = SystemClock.elapsedRealtime()
@@ -1441,8 +1735,9 @@ object Engine {
               lastActivityAt = SystemClock.elapsedRealtime()
               continue
             }
-            if (SystemClock.elapsedRealtime() - lastActivityAt > AUTO_STOP_MS) {
-              log("No questions for ${AUTO_STOP_MS / 1000} s, stopping")
+            val limit = if (answeredAt > 0) AUTO_STOP_AFTER_ANSWER_MS else AUTO_STOP_MS
+            if (SystemClock.elapsedRealtime() - lastActivityAt > limit) {
+              log("No questions for ${limit / 1000} s, stopping")
               MediaWatch.beep(starting = false)
               stop("silence")
               return@launch
@@ -1874,7 +2169,7 @@ object Engine {
       val preview = withContext(Dispatchers.Default) { jpeg?.let { Frames.preview(it) } }
       if (preview != null) update { it.copy(frame = preview, frameInfo = Frames.info) }
     }
-    update { it.copy(frame = null) }
+    update { it.copy(frame = null, voiceDebug = "") }
     if (needsCamera(question)) {
       cameraTried = true
       takePhoto()
@@ -2124,7 +2419,7 @@ object Engine {
 
   private fun phoneSpeaking(): Boolean = tts?.isSpeaking == true
 
-  // ---- natural voice through the server (Silero or Gemini); on any failure, the phone voice ----
+  // ---- natural voice through the server (Silero, Grok or Gemini); on any failure, the phone voice ----
 
   private fun stopSpeech() {
     speechGen += 1
@@ -2137,7 +2432,7 @@ object Engine {
 
   /** Silero speaks Russian only; in other languages the phone speaks at once. */
   private fun voiceFitsLanguage(): Boolean =
-      _state.value.geminiVoice.ifEmpty { ClaudeServer.DEFAULT_GEMINI_VOICE } !in SILERO_VOICES ||
+      !ClaudeServer.russianOnly(_state.value.geminiVoice) ||
           speechLanguage().startsWith("ru", ignoreCase = true)
 
   private fun fillerText(): String = spoken(R.string.say_wait)
@@ -2147,22 +2442,49 @@ object Engine {
   /** Cache of short phrases, separate for each voice. */
   private fun liveKey(text: String) = "${_state.value.geminiVoice}|$text"
 
-  /** Audio of the phrase from the server, or null: then the phone says it. */
-  private suspend fun fetchLive(text: String, timeoutMs: Int, keep: Boolean = false): ByteArray? {
+  /** Audio of a short phrase, complete, or null: then the phone says it. */
+  private suspend fun fetchLive(text: String, timeoutMs: Int, keep: Boolean = false): LiveAudio? {
     liveCache[liveKey(text)]?.let { return it }
+    var audio: LiveAudio? = null
+    downloadLive(text, timeoutMs, stream = false) { audio = it }
+    if (keep) audio?.let { liveCache[liveKey(text)] = it }
+    return audio
+  }
+
+  /**
+   * Gets the voice of [text] from the server. [onAudio] runs on the main thread as soon as there is
+   * something to play; the function returns when the whole phrase has arrived or failed.
+   */
+  private suspend fun downloadLive(
+      text: String,
+      timeoutMs: Int,
+      stream: Boolean,
+      onAudio: (LiveAudio) -> Unit,
+  ) {
+    val s = _state.value
     val startedAt = SystemClock.elapsedRealtime()
-    return try {
-      val audio = ClaudeServer.tts(_state.value.serverUrl, text, _state.value.geminiVoice, timeoutMs)
-      log("Live voice in ${SystemClock.elapsedRealtime() - startedAt} ms (${audio.size / 1024} KB)")
-      if (keep) liveCache[liveKey(text)] = audio
-      audio
+    val first = CompletableDeferred<LiveAudio?>()
+    var firstMs = 0L
+    try {
+      coroutineScope {
+        launch { first.await()?.let(onAudio) }
+        try {
+          ClaudeServer.tts(s.serverUrl, text, s.geminiVoice, speechLanguage(), timeoutMs, stream) {
+            firstMs = SystemClock.elapsedRealtime() - startedAt
+            first.complete(it)
+          }
+        } finally {
+          first.complete(null)
+        }
+      }
+      val engine = first.await()?.engine.orEmpty()
+      log("Live voice ($engine): sound in $firstMs ms, all in ${SystemClock.elapsedRealtime() - startedAt} ms")
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
       val ms = SystemClock.elapsedRealtime() - startedAt
       log("Live voice failed in $ms ms (${e.message})")
       metric("voice", mapOf("step" to "live_failed", "ms" to ms, "why" to e.message))
-      null
     }
   }
 
@@ -2178,8 +2500,8 @@ object Engine {
 
   /**
    * Speaks an answer that is still arriving, waits for the end. Natural voice: the first part is
-   * short so it starts sooner, the next ones are prepared while it plays. A part that is late or
-   * does not play is said by the phone. [beforeFirst] runs before the first sound.
+   * short so it starts sooner and plays while it is still arriving; the next ones are prepared
+   * meanwhile. A part that is late or breaks off is said by the phone from its beginning. [beforeFirst] runs before the first sound.
    */
   private suspend fun speakStream(
       sentences: ReceiveChannel<String>,
@@ -2187,7 +2509,7 @@ object Engine {
   ) = coroutineScope {
     val gen = speechGen
     val natural = liveVoiceOn()
-    val ready = Channel<Pair<String, ByteArray?>>(Channel.UNLIMITED)
+    val ready = Channel<Pair<String, LiveAudio?>>(Channel.UNLIMITED)
     val fetcher = launch {
       var failures = 0
       var first = true
@@ -2195,12 +2517,20 @@ object Engine {
       while (true) {
         val part = nextPart(sentences, first, natural) ?: break
         // Two failures in a row: the server is unavailable, stop waiting.
-        val bytes =
-            if (!natural || failures >= 2) null
-            else fetchLive(part, if (first) LIVE_FIRST_MS else LIVE_REST_MS)
-        failures = if (bytes == null) failures + 1 else 0
+        // The part goes to the player with its first sound, the next one is asked for when it is all here.
+        var sent = false
+        if (natural && failures < 2) {
+          val isFirst = first
+          val askedAt = SystemClock.elapsedRealtime()
+          downloadLive(part, if (first) LIVE_FIRST_MS else LIVE_REST_MS, stream = true) { audio ->
+            sent = true
+            ready.trySend(part to audio)
+            if (isFirst) voiceStarted(audio.engine, SystemClock.elapsedRealtime() - askedAt)
+          }
+        }
+        failures = if (sent) 0 else failures + 1
+        if (!sent) ready.trySend(part to null)
         first = false
-        ready.trySend(part to bytes)
       }
       ready.close()
     }
@@ -2222,7 +2552,13 @@ object Engine {
       }
     }
     fetcher.cancel()
-    if (started) delay(250) // sound tail, so the mic does not hear the end of the answer
+    // Sound tail, so the mic does not hear the end of the answer; Bluetooth is up to 0.3 s behind.
+    if (started) delay(maxOf(250L, livePlayer?.tailMs ?: 0L))
+  }
+
+  private fun voiceStarted(engine: String, ms: Long) {
+    update { it.copy(voiceDebug = text(R.string.voice_started, engine, ms / 1000.0)) }
+    metric("voice", mapOf("step" to "first", "voice" to engine, "ms" to ms))
   }
 
   /** Sentences for one voice request: whatever has arrived by now, or null at the end of the answer. */
@@ -2234,7 +2570,7 @@ object Engine {
     val part = StringBuilder(sentences.receiveCatching().getOrNull() ?: return null)
     if (!natural) return part.toString()
     // Gemini has a daily limit on requests, so it waits for more: at most two requests per answer.
-    val patient = _state.value.geminiVoice !in SILERO_VOICES
+    val patient = ClaudeServer.scarce(_state.value.geminiVoice)
     val enough =
         when {
           patient -> if (first) GEMINI_FIRST_CHARS else Int.MAX_VALUE

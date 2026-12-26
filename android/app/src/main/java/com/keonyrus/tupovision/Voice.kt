@@ -274,7 +274,7 @@ object AudioRouter {
   private const val ATTEMPTS = 2
   // Clearly not glasses: a watch, earbuds, a car or a TV can be a Bluetooth headset too.
   private val NOT_GLASSES = Regex("watch|band|buds|airpods|car|auto|tv", RegexOption.IGNORE_CASE)
-  private val GLASSES = Regex("ray-?ban|meta|oakley", RegexOption.IGNORE_CASE)
+  private val GLASSES = Regex("ray-?ban|meta|oakley|adventurer|fury|starfire", RegexOption.IGNORE_CASE)
 
   /** Bluetooth name of the glasses (the one the gesture listener watches). */
   @Volatile var glassesName: String = ""
