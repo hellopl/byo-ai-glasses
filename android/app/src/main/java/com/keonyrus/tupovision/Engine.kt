@@ -184,6 +184,8 @@ object Engine {
   private const val FILLER_AFTER_MS = 3500L
   private const val CONTINUE_MS = 1500L // how long to wait for the user to go on
   private const val CONTINUE_SPEECH_MS = 1500L // longer if someone is speaking but no words are out yet
+  private const val CONTINUE_WORDS_MS = 600L // the sound has stopped: how long its words may take
+  private const val TAP_SETTLE_MS = 2500L
   private const val CONTINUE_TEXT_MS = 10_000L // and for the end of what they add
   private const val CONTINUE_MAX = 4
   private const val PRESS_GRACE_MS = 1500L // a press this soon after an answer was meant for the answer
@@ -298,6 +300,7 @@ object Engine {
     app = application
     val prefs = prefs()
     keepBuiltInServer(prefs)
+    MediaWatch.repair(app)
     ClaudeServer.token = SecureStore.get(app, SERVER_TOKEN).orEmpty()
     update {
       it.copy(
@@ -1119,7 +1122,7 @@ object Engine {
   fun toggleFromGesture() {
     if (!_state.value.running) {
       log("Gesture: starting")
-      MediaWatch.beep(starting = true)
+      Cue.PRESSED.play(throughCall = false, AudioRouter.glassesOutput(app))
       start(null)
     } else if (claudeActive() && (returning || SystemClock.elapsedRealtime() - answeredAt < PRESS_GRACE_MS)) {
       log("Gesture: the answer is just over, already listening")
@@ -1127,7 +1130,7 @@ object Engine {
       interrupt("press")
     } else {
       log("Gesture: stopping")
-      MediaWatch.beep(starting = false)
+      endCue()
       stop("gesture")
     }
   }
@@ -1141,8 +1144,20 @@ object Engine {
     val automatic = key == "play" && mediaSwitch != null
     val interrupts = claudeActive() && answering && !returning && !automatic
     metric("tap", mapOf("key" to key, "interrupts" to interrupts, "automatic" to automatic))
-    if (interrupts) interrupt("tap") else log("Tap ($key) ignored")
+    if (interrupts) {
+      interrupt("tap")
+      return
+    }
+    log("Tap ($key) ignored")
+    // Nothing to interrupt: say what is going on. Right after an answer such "taps" are the glasses' own.
+    val settled = SystemClock.elapsedRealtime() - answeredAt > TAP_SETTLE_MS
+    if (_state.value.phase == Phase.LISTENING && !answering && settled) Cue.SPEAK.play(callAudio)
   }
+
+  private fun endCue() = Cue.ENDED.play(callAudio, if (callAudio) null else AudioRouter.glassesOutput(app))
+
+  // The next opening of the microphone is worth a sound: a new turn, not a silent restart.
+  private var announceReady = false
 
   /** Claude goes silent and listens; the conversation continues. */
   private fun interrupt(how: String) {
@@ -1159,15 +1174,14 @@ object Engine {
           // Something may have started speaking before it noticed the cancellation.
           stopSpeech()
           takeMicBack()
-          listenWithBeep()
+          listenAloud()
         }
   }
 
-  /** The beep means "speak now". */
-  private suspend fun listenWithBeep() {
+  /** The user's turn: when the microphone is really open, [Cue.SPEAK] says so. */
+  private fun listenAloud() {
     if (!voiceActive) return
-    MediaWatch.beep(starting = true, throughCall = callAudio)
-    delay(300)
+    announceReady = claudeActive()
     listen()
   }
 
@@ -1230,7 +1244,7 @@ object Engine {
       }
       if (!_state.value.running) return@launch
       if (!granted) {
-        if (requestPermission == null) MediaWatch.beep(starting = false)
+        if (requestPermission == null) endCue()
         fail(
             if (requestPermission == null) {
               text(R.string.err_camera_gesture)
@@ -1713,7 +1727,7 @@ object Engine {
       if (voiceActive) {
         if (claudeActive()) TapSession.start(app)
         startAutoStop()
-        listen()
+        listenAloud()
       }
     }
   }
@@ -1738,7 +1752,7 @@ object Engine {
             val limit = if (answeredAt > 0) AUTO_STOP_AFTER_ANSWER_MS else AUTO_STOP_MS
             if (SystemClock.elapsedRealtime() - lastActivityAt > limit) {
               log("No questions for ${limit / 1000} s, stopping")
-              MediaWatch.beep(starting = false)
+              endCue()
               stop("silence")
               return@launch
             }
@@ -1799,7 +1813,7 @@ object Engine {
         tts?.setCallAudio(true)
         // If they go missing again, we say so again.
         glassesNoticeGiven = false
-        MediaWatch.beep(starting = true)
+        announceReady = claudeActive()
       }
       micMetric("reclaim", routed)
       if (epoch == listenEpoch) listenNow()
@@ -1873,8 +1887,20 @@ object Engine {
 
   private val sttCallbacks =
       object : Stt.Callbacks {
+        override fun onReady() {
+          if (followUp != null || !announceReady) return
+          announceReady = false
+          lastActivityAt = SystemClock.elapsedRealtime()
+          Cue.SPEAK.play(callAudio)
+          metric("ready", mapOf("glasses" to callAudio))
+        }
+
         override fun onSpeechStart() {
-          followUp?.speech?.complete(Unit)
+          followUp?.onSpeechStart()
+        }
+
+        override fun onSpeechEnd() {
+          followUp?.onSpeechEnd()
         }
 
         override fun onPartial(text: String) {
@@ -2003,6 +2029,7 @@ object Engine {
     talkQuestions += 1
     mediaSwitch = null
     answering = true
+    if (claudeActive()) Cue.HEARD.play(callAudio)
     update {
       it.copy(
           phase = Phase.THINKING,
@@ -2026,7 +2053,7 @@ object Engine {
     if (!goOn) return
     takeMicBack()
     val heard = _state.value.answer.isNotEmpty() || _state.value.error != null
-    if (claudeActive() && heard) listenWithBeep() else listen()
+    if (heard) listenAloud() else listen()
   }
 
   /** Returns false when the conversation cannot go on. */
@@ -2061,6 +2088,30 @@ object Engine {
     var retried = false
     var error: Int? = null
     private var last = ""
+    private var silentSince = 0L
+
+    fun onSpeechStart() {
+      silentSince = 0
+      speech.complete(Unit)
+    }
+
+    fun onSpeechEnd() {
+      silentSince = SystemClock.elapsedRealtime()
+    }
+
+    /**
+     * Whether words may still come, [elapsed] ms into the wait. Measured on 40 questions: real words
+     * came by 3 s; noise used to hold the answer for the full 3 s, though the recognizer had long
+     * given up on it.
+     */
+    fun mayGoOn(elapsed: Long): Boolean =
+        when {
+          text.isCompleted -> false // recognition is over
+          !speech.isCompleted -> elapsed < CONTINUE_MS
+          elapsed < CONTINUE_MS -> true
+          silentSince > 0 && SystemClock.elapsedRealtime() - silentSince > CONTINUE_WORDS_MS -> false
+          else -> elapsed < CONTINUE_MS + CONTINUE_SPEECH_MS
+        }
 
     fun onPartial(value: String) {
       if (value.isBlank()) return
@@ -2128,11 +2179,12 @@ object Engine {
     try {
       delay(50) // this may run inside the recognizer's own callback
       stt?.start(speechLanguage())
-      var heard = withTimeoutOrNull(CONTINUE_MS) { follow.heard.await() } != null
-      val late = !heard && follow.speech.isCompleted && !follow.text.isCompleted
-      if (late) heard = withTimeoutOrNull(CONTINUE_SPEECH_MS) { follow.heard.await() } != null
-      metric("follow", mapOf("heard" to heard, "speech" to follow.speech.isCompleted, "late" to late,
-          "retried" to follow.retried, "error" to follow.error))
+      val startedAt = SystemClock.elapsedRealtime()
+      fun elapsed() = SystemClock.elapsedRealtime() - startedAt
+      while (!follow.heard.isCompleted && follow.mayGoOn(elapsed())) delay(30)
+      val heard = follow.heard.isCompleted
+      metric("follow", mapOf("heard" to heard, "speech" to follow.speech.isCompleted, "ms" to elapsed(),
+          "late" to (elapsed() > CONTINUE_MS + 100), "retried" to follow.retried, "error" to follow.error))
       if (!heard) return null
       onHeard()
       return withTimeoutOrNull(CONTINUE_TEXT_MS) { follow.text.await() } ?: run {

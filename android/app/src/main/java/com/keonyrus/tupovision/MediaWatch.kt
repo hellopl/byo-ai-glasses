@@ -6,7 +6,6 @@ import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.MediaRouter
-import android.media.ToneGenerator
 import android.media.session.MediaController
 import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
@@ -44,6 +43,9 @@ object MediaWatch {
   // One gesture causes a burst of session changes; it must toggle once.
   private const val DEBOUNCE_MS = 4000L
   private const val SILENCE_MS = 6000L
+  private const val HUSH_STEP_MS = 200L
+  private const val HUSH_STEPS = 15 // three seconds at most
+  private const val MUTED = "muted"
 
   private val handler = Handler(Looper.getMainLooper())
   private var manager: MediaSessionManager? = null
@@ -192,7 +194,7 @@ object MediaWatch {
     }
     if (controller.packageName != triggerPackage || state == null) return
     if (state.state == PlaybackState.STATE_PLAYING && SystemClock.elapsedRealtime() < silenceUntil) {
-      runCatching { controller.transportControls.pause() }
+      hush(controller)
       return
     }
     // Asked to play: it either starts, or fails because nobody is signed in. Both count.
@@ -236,9 +238,62 @@ object MediaWatch {
     Engine.gestureMetric("accepted", stateName(controller.playbackState))
     silenceUntil = now + SILENCE_MS
     // The music was only a signal; nobody wants to hear it.
-    runCatching { controller.transportControls.pause() }
+    if (controller.playbackState?.state == PlaybackState.STATE_PLAYING) hush(controller)
+    else runCatching { controller.transportControls.pause() }
     Engine.toggleFromGesture()
   }
+
+  // Music muted by us; a mute left behind by a killed app is lifted at the next start.
+  private var muted = false
+
+  /**
+   * A pause takes the music app up to a second, and all that time it would play. So the media sound
+   * is muted at once and comes back when the app has obeyed. Claude's own sounds go through the
+   * glasses' call audio at that moment and are not touched.
+   */
+  private fun hush(controller: MediaController) {
+    val context = appContext ?: return
+    val audio = context.getSystemService(AudioManager::class.java)
+    if (!muted && !audio.isStreamMute(AudioManager.STREAM_MUSIC)) {
+      muted = true
+      mark(context, true)
+      runCatching { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0) }
+      insist(controller, HUSH_STEPS)
+    } else {
+      runCatching { controller.transportControls.pause() }
+    }
+  }
+
+  private fun insist(controller: MediaController, stepsLeft: Int) {
+    val playing = controller.playbackState?.state == PlaybackState.STATE_PLAYING
+    if (playing) runCatching { controller.transportControls.pause() }
+    if (stepsLeft > 0 && (playing || stepsLeft > HUSH_STEPS - 2)) {
+      handler.postDelayed({ insist(controller, stepsLeft - 1) }, HUSH_STEP_MS)
+    } else {
+      if (playing) Engine.gestureMetric("music", "does not stop")
+      appContext?.let { unmute(it) }
+    }
+  }
+
+  private fun unmute(context: Context) {
+    if (!muted) return
+    muted = false
+    val audio = context.getSystemService(AudioManager::class.java)
+    runCatching { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0) }
+    mark(context, false)
+  }
+
+  /** Lifts a mute that outlived the app (it was killed in that second). */
+  fun repair(context: Context) {
+    if (!notes(context).getBoolean(MUTED, false)) return
+    muted = true
+    unmute(context)
+  }
+
+  private fun mark(context: Context, value: Boolean) =
+      notes(context).edit().putBoolean(MUTED, value).commit()
+
+  private fun notes(context: Context) = context.getSharedPreferences("media_watch", Context.MODE_PRIVATE)
 
   /** Locked or screen off: the phone is in a pocket, not in a hand. */
   private fun phonePutAway(): Boolean {
@@ -260,21 +315,4 @@ object MediaWatch {
         PlaybackState.STATE_ERROR -> "error"
         else -> "state ${state.state}"
       }
-
-  /**
-   * A short tone in the glasses: high when the conversation starts, low when it stops.
-   * [throughCall]: the glasses' microphone is on, so sound reaches them as call audio.
-   */
-  fun beep(starting: Boolean, throughCall: Boolean = false) {
-    Thread {
-          runCatching {
-            val tones = ToneGenerator(if (throughCall) AudioManager.STREAM_VOICE_CALL else AudioManager.STREAM_MUSIC, 70)
-            val tone = if (starting) ToneGenerator.TONE_PROP_BEEP2 else ToneGenerator.TONE_PROP_NACK
-            tones.startTone(tone, 250)
-            Thread.sleep(400)
-            tones.release()
-          }
-        }
-        .start()
-  }
 }

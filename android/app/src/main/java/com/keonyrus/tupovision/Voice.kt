@@ -26,7 +26,13 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 class Stt(private val context: Context, private val callbacks: Callbacks) {
   interface Callbacks {
+    /** The microphone is open: whatever is said from now on is heard. */
+    fun onReady()
+
     fun onSpeechStart()
+
+    /** The sound has stopped; its words, if there were any, come a moment later. */
+    fun onSpeechEnd()
 
     fun onPartial(text: String)
 
@@ -78,7 +84,9 @@ class Stt(private val context: Context, private val callbacks: Callbacks) {
 
   private val listener =
       object : RecognitionListener {
-        override fun onReadyForSpeech(params: Bundle?) {}
+        override fun onReadyForSpeech(params: Bundle?) {
+          if (active) callbacks.onReady()
+        }
 
         override fun onBeginningOfSpeech() {
           if (active) callbacks.onSpeechStart()
@@ -88,7 +96,9 @@ class Stt(private val context: Context, private val callbacks: Callbacks) {
 
         override fun onBufferReceived(buffer: ByteArray?) {}
 
-        override fun onEndOfSpeech() {}
+        override fun onEndOfSpeech() {
+          if (active) callbacks.onSpeechEnd()
+        }
 
         override fun onError(error: Int) {
           if (!active) return

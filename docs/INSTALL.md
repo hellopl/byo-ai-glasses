@@ -116,11 +116,12 @@ languages the phone's own voice is used.
 | "think deeper…" (English or Russian) | a smarter model answers, more slowly |
 | "remember that…" | saved to memory on your computer |
 
-**To interrupt**, press and hold the temple again while Claude thinks or speaks: it goes silent, beeps and listens. A short
-tap does the same. While Claude is listening, a press ends the conversation and a short tap does nothing. After 10 seconds
+**To interrupt**, tap the temple briefly while Claude speaks: it goes silent and listens. A long press usually does not reach the
+phone during a conversation. While Claude is listening, a press ends the conversation and a short tap does nothing. After 10 seconds
 of silence after an answer (20 seconds before the first question) the conversation ends by itself.
 
-**The beep means "speak now"**: you hear it after every answer and after every interruption.
+**The sounds**: one low note, the press has arrived; **two rising notes, speak now**, the microphone is open; one high note,
+the question is taken; two falling notes, the conversation is over.
 
 **You may pause mid-sentence**: for 1.5 seconds after your question the app goes on listening, and if you continue, Claude
 answers the whole of it (**Let me finish the phrase** in the settings).

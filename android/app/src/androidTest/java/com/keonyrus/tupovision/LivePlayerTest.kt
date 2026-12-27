@@ -74,6 +74,20 @@ class LivePlayerTest {
   }
 
   @Test
+  fun cuesAreShortDifferentAndClean() {
+    val all = Cue.entries.map { it.samples(0) }
+    assertTrue(all.all { it.size in 2000..24000 * 3 / 10 })
+    assertTrue(all.map { it.toList() }.distinct().size == Cue.entries.size)
+    for (s in all) {
+      assertTrue("no click at the edges", s.first().toInt() == 0 && s.last().toInt() == 0)
+      assertTrue("audible, not clipped", s.maxOf { it.toInt() } in 9000..13000)
+    }
+    assertTrue(Cue.SPEAK.samples(200).size - Cue.SPEAK.samples(0).size == 4800)
+    Cue.entries.forEach { it.play(throughCall = false) }
+    Thread.sleep(800)
+  }
+
+  @Test
   fun silenceInFrontOfAWav() {
     val pcm = tone(500)
     val head = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
