@@ -117,7 +117,7 @@ languages the phone's own voice is used.
 | "remember that…" | saved to memory on your computer |
 
 **To interrupt**, tap the temple briefly while Claude speaks: it goes silent and listens. A long press usually does not reach the
-phone during a conversation. While Claude is listening, a press ends the conversation and a short tap does nothing. After 10 seconds
+phone during a conversation. After 10 seconds
 of silence after an answer (20 seconds before the first question) the conversation ends by itself.
 
 **The sounds**: one low note, the press has arrived; **two rising notes, speak now**, the microphone is open; one high note,
