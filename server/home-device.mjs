@@ -106,6 +106,9 @@ async function push() {
 
 const take = (events) => { for (const e of [...events].sort((a, b) => a.t - b.t)) state = next(state, e); };
 
+/** A conversation with Claude is going on, as far as the app has told. */
+export const isTalking = () => state.talking;
+
 /** Starts from what the app has already told. */
 export function startDevice(logger, events) {
   if (!DEVICE_ON) return;
@@ -114,7 +117,6 @@ export function startDevice(logger, events) {
   push();
 }
 export function deviceEvents(events) {
-  if (!DEVICE_ON) return;
   take(events);
-  push();
+  if (DEVICE_ON) push();
 }

@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "reminders": {
+      "type": "http",
+      "url": "${GLASSES_REMINDERS_URL}",
+      "headers": { "Authorization": "Bearer ${GLASSES_REMINDERS_KEY}" }
+    }
+  }
+}

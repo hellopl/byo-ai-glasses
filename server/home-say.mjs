@@ -1,6 +1,7 @@
 // The home speaks in the glasses: Home Assistant fires the event `glasses_say` {id, text}, the app on the phone keeps
 // a request open while the glasses are worn (POST /say/wait), gets the phrase and says it in its natural voice.
 // The outcome goes back as the event `glasses_said` {id, ok}. On together with GLASSES_HA_DEVICE.
+import { setTimeout as sleep } from 'node:timers/promises';
 import { HA_BASE, HA_KEY } from './config.mjs';
 import { DEVICE_ON } from './home-device.mjs';
 
@@ -20,10 +21,11 @@ let phone = null; // the open request of the app: a function that answers it
 let phrase = null; // the one on its way: {id, text, at, handed}
 
 function finish(ok) {
-  const { id, text, at } = phrase;
+  const { id, text, at, done } = phrase;
   phrase = null;
   log(`say in the glasses: ${ok ? 'taken' : 'nobody to say it'} in ${Date.now() - at}ms: ${text.slice(0, 60)}`);
-  report(id, ok).catch((e) => log('glasses_said:', e.message));
+  if (done) done(ok);
+  else report(id, ok).catch((e) => log('glasses_said:', e.message));
 }
 function hand() {
   if (!phone || !phrase || phrase.handed) return;
@@ -31,10 +33,16 @@ function hand() {
   phone({ id: phrase.id, text: phrase.text });
 }
 
+/** Says a phrase of the server itself, after the one on its way. Resolves with true if the app took it. */
+export async function sayOwn(id, text) {
+  while (phrase) await sleep(500);
+  return new Promise((done) => say(id, text, done));
+}
+
 /** A phrase from the home. Home Assistant sends them one at a time; a new one replaces a stuck one. */
-export function say(id, text) {
+export function say(id, text, done) {
   if (phrase) finish(false);
-  const me = phrase = { id: String(id), text: String(text).slice(0, 500), at: Date.now(), handed: false };
+  const me = phrase = { id: String(id), text: String(text).slice(0, 500), at: Date.now(), handed: false, done };
   hand();
   setTimeout(() => { if (phrase === me && !me.handed) finish(false); }, REACH_MS);
   setTimeout(() => { if (phrase === me) finish(false); }, VALID_MS);

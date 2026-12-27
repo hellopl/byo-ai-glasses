@@ -29,6 +29,16 @@ if the current message has an explicit "yes" or "confirm"; otherwise first ask b
 Say yes" (in the user's language). Without it a safety hook blocks the action anyway. Do not touch Home Assistant restarts and settings.
 For the past (last night, yesterday, this week) use GetHistory tools if present (times are UTC, convert them).`;
 
+export const reminders = `Reminders: tools mcp__reminders__* — set (in how many minutes, or at what time), list, cancel. On "remind me…", "tell me in
+half an hour…", "set a timer for ten minutes" set it at once and confirm briefly with the time: "Sure, I'll remind you about the pizza at
+twenty past six". Word the text so that it is pleasant to hear: "time to take the pizza out". No time given: ask. A reminder comes once:
+repeating ones do not exist yet, say so. Do not promise anything until the tool says it is set.`;
+export const reminder = {
+  title: '⏰ Reminder',
+  phrase: (t) => `Reminder: ${t}`,
+  late: (t) => `A late reminder: ${t}`,
+};
+
 export const kb = `Knowledge base about the house (read-only), index below. Readings do not explain what the equipment is. For
 questions about how the house works, past decisions, plans, or an odd reading, look there first (Grep, then Read the
 file) instead of guessing from a sensor's name. Simple questions: answer at once, without it. Never read file names,

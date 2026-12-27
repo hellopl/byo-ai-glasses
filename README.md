@@ -69,6 +69,13 @@ protected. Two more things, both off until you turn them on in `server/.env`:
   `glasses_said` tells how it went.
 - `GLASSES_DIARY=1` keeps a diary of questions, answers and photos on your computer: open `http://address:8787/diary`.
 
+## Reminders
+
+"Remind me in twenty minutes to take the pizza out", "at six, to call school", "what reminders do I have?", "cancel the one
+about school". Turn them on with `GLASSES_REMINDERS=1` in `server/.env`. The phrase is spoken in the glasses when they are
+worn and **Long press starts a conversation** is on. Otherwise it goes to the phone, if you name a Home Assistant action for
+that (`GLASSES_PUSH_ACTION`). One-time reminders only, so far.
+
 ## Updates
 
 When a newer version is out, the app shows an **Update** button on the main screen: one tap downloads and installs it.

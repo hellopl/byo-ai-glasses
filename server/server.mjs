@@ -3,8 +3,9 @@
 import { SpeechStream } from './speech.mjs';
 import { DIR, PORT, HOST, MODEL, DEEP_MODEL, LANG, TZ, IDLE_RESET_MS, PHOTO_DIR, TOKEN, HA_BASE, HA_KEY, HA_ON, on, list, tokenFile } from './config.mjs';
 import { speak, toWav, startVoices, stopVoices, TTS_ON, RATE, sileroAlive, grokOn, grokUsage } from './voice.mjs';
-import { DEVICE_ON, startDevice, deviceEvents } from './home-device.mjs';
-import { startSay, waitForPhrase, claim } from './home-say.mjs';
+import { DEVICE_ON, startDevice, deviceEvents, isTalking } from './home-device.mjs';
+import { startSay, waitForPhrase, claim, sayOwn } from './home-say.mjs';
+import { REMINDERS_ON, TOOL_NAMES, startReminders } from './reminders.mjs';
 import * as diary from './diary.mjs';
 import http from 'node:http';
 import { once } from 'node:events';
@@ -99,6 +100,7 @@ function markTurn(text, lang) {
 const systemPrompt = () => [
   T.system,
   HA_ON && T.home,
+  REMINDERS_ON && T.reminders,
   readIf(HOME_FILE),
   `--- ${PROFILE_SHOWN} ---\n` + (readIf(PROFILE) || T.empty),
 ].filter(Boolean).join('\n\n') + kbPrompt();
@@ -113,10 +115,12 @@ let lastAt = 0; // time of the last question
 const claudeArgs = (model, system) => ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json',
   '--include-partial-messages', '--verbose', '--model', model, '--strict-mcp-config', '--setting-sources', '', '--append-system-prompt', system,
   '--tools', 'WebSearch,WebFetch,Read,Edit' + (KB_READ.length ? ',Grep,Glob' : ''),
-  ...(HA_ON ? ['--mcp-config', path.join(DIR, 'mcp.json'), '--settings', GUARD] : []),
+  ...(HA_ON || REMINDERS_ON ? ['--mcp-config', ...(HA_ON ? [path.join(DIR, 'mcp.json')] : []),
+    ...(REMINDERS_ON ? [path.join(DIR, 'mcp-reminders.json')] : [])] : []),
+  ...(HA_ON ? ['--settings', GUARD] : []),
   ...(HA_ON && haDenied.length ? ['--disallowedTools', ...haDenied] : []),
   '--allowedTools', 'WebSearch', 'WebFetch', `Read(${PROFILE_RULE})`, `Edit(${PROFILE_RULE})`,
-  ...(HA_ON ? haTools : []), ...KB_READ];
+  ...(HA_ON ? haTools : []), ...(REMINDERS_ON ? TOOL_NAMES : []), ...KB_READ];
 
 // What Claude sees before each message: local time and the language of the conversation.
 const header = (lang, cut) => `[${nowStr()}, ${TZ}${lang ? `, speech ${lang}` : ''}${cut ? `, ${T.cut}` : ''}]`;
@@ -327,12 +331,12 @@ const handler = async (req, res) => {
   }
   if (req.method === 'GET' && url.pathname === '/battery.json') return json(res, 200, { events: readMetrics() });
   // The home speaks in the glasses: see home-say.mjs.
-  if (DEVICE_ON && req.method === 'POST' && url.pathname === '/say/wait') {
+  if ((DEVICE_ON || REMINDERS_ON) && req.method === 'POST' && url.pathname === '/say/wait') {
     const gone = new AbortController();
     res.on('close', () => gone.abort());
     return json(res, 200, await waitForPhrase(gone.signal));
   }
-  if (DEVICE_ON && req.method === 'POST' && url.pathname === '/say/done') {
+  if ((DEVICE_ON || REMINDERS_ON) && req.method === 'POST' && url.pathname === '/say/done') {
     try { const { id, ok } = JSON.parse(await readBody(req, 1e4) || '{}'); return json(res, 200, { play: claim(id, ok) }); }
     catch (e) { return json(res, 400, { error: e.message }); }
   }
@@ -460,4 +464,4 @@ const handler = async (req, res) => {
   }
 };
 if (HA_BRIDGE_PORT) http.createServer(handler).listen(HA_BRIDGE_PORT, process.env.HA_BRIDGE_HOST || '127.0.0.1', () => log(`HA bridge :${HA_BRIDGE_PORT}`));
-http.createServer(handler).listen(PORT, HOST, async () => { log(`listening ${HOST}:${PORT}${TOKEN ? '' : ' (NO TOKEN)'}`); await loadHaTools(); startClaude(); startVoices(log, T.filler); if (DEVICE_ON) startDevice(log, readMetrics()); startSay(log); });
+http.createServer(handler).listen(PORT, HOST, async () => { log(`listening ${HOST}:${PORT}${TOKEN ? '' : ' (NO TOKEN)'}`); await loadHaTools(); await startReminders({ log, words: T.reminder, speak: sayOwn, isTalking }); startClaude(); startVoices(log, T.filler); if (DEVICE_ON) startDevice(log, readMetrics()); startSay(log); });
